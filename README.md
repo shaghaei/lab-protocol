@@ -8,7 +8,11 @@ of steps, and they can add their own experiments in a builder, without writing c
 
 > Portfolio project · digital transformation and documentation · German and English · synthetic demo data only
 
-https://github.com/user-attachments/assets/25a562ac-522f-40e9-90e7-fbf8cd8d7ce0
+
+
+https://github.com/user-attachments/assets/ef368ff4-7264-4407-ab1e-3002ff7a7f92
+
+
 
 ## The problem
 
