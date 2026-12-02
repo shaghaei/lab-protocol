@@ -52,11 +52,23 @@ a standard approximation for the density of water (0.99820 g/mL at 20 °C).
 
 A balance offset cancels out here, because both masses are read on the same balance.
 
-## 4. Water of crystallization in copper sulfate
+## 4. Water of crystallization in a salt hydrate
 
-CuSO₄·5H₂O is heated to constant mass; the mass lost is water.
+A salt hydrate is heated to constant mass; the mass lost is water. The open catalog uses CuSO₄·5H₂O.
 
-`x = ((m_before - m_after) / M_H2O) / ((m_after - m_crucible) / M_CuSO4)`, expected x = 5.
+`x = ((m_before - m_after) / M_H2O) / ((m_after - m_crucible) / M_salt)`
+
+In a course the teacher can give different salts to different groups. The built-in presets:
+
+| Salt | M of the anhydrous salt [g/mol] | Expected x |
+| --- | --- | --- |
+| CuSO₄·5H₂O | 159.61 | 5 |
+| MgSO₄·7H₂O | 120.37 | 7 |
+| BaCl₂·2H₂O | 208.23 | 2 |
+| CaSO₄·2H₂O | 136.14 | 2 |
+
+MgSO₄·7H₂O gives up its last water only at high temperature, so incomplete heating (x too low) is the
+typical error there; the demo course shows it in two groups.
 
 | Error | Effect on x |
 | --- | --- |

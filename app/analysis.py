@@ -51,12 +51,19 @@ def fmt(exp: Experiment, value: float, signed: bool = False) -> str:
     return f"{num(value, exp.result_decimals, signed)}{unit}"
 
 
-def class_stats(means: list, exp: Experiment) -> ClassStats | None:
+def class_stats(means: list, exp: Experiment, floor: float | None = None) -> ClassStats | None:
+    """Median and robust spread of the group results. `floor` replaces the experiment's
+    smallest spread, for comparisons on another scale (percent deviation)."""
     if len(means) < MIN_CLASS_SIZE:
         return None
     med = median(means)
     mad = median(abs(v - med) for v in means)
-    return ClassStats(len(means), med, max(1.4826 * mad, exp.min_spread))
+    return ClassStats(len(means), med, max(1.4826 * mad, exp.min_spread if floor is None else floor))
+
+
+def pct(value: float) -> str:
+    """A signed percentage, for deviations from the expected value."""
+    return f"{num(value, 1, signed=True)} %"
 
 
 def robust_z(value: float, stats: ClassStats) -> float:
@@ -134,8 +141,13 @@ def find_digit_swap(group: GroupResult, exp: Experiment) -> Finding | None:
 
 
 def assess_group(group: GroupResult, station: int, stats: ClassStats | None,
-                 stations: dict, exp: Experiment) -> list:
-    """All findings for one group, most specific first."""
+                 stations: dict, exp: Experiment, rel: float | None = None,
+                 variant: str = "") -> list:
+    """All findings for one group, most specific first.
+
+    With `rel` (the group's deviation from its substance's expected value, in percent),
+    the class and station comparison use that common scale instead of the result itself.
+    """
     findings = []
     swap = find_digit_swap(group, exp)
     if swap:
@@ -151,14 +163,14 @@ def assess_group(group: GroupResult, station: int, stats: ClassStats | None,
         ))
 
     if stats is not None:
-        z = robust_z(group.mean, stats)
+        z = robust_z(group.mean if rel is None else rel, stats)
         st = stations.get(station)
+        dev = (fmt(exp, st[1], signed=True) if rel is None else pct(st[1])) if st else ""
         if st and st[2] and abs(z) <= Z_LIMIT:
             findings.append(Finding(
                 "station",
                 _("Station {station} stands out: the median of its groups is {dev} against the "
-                  "class. Your result may be affected by the equipment.",
-                  station=station, dev=fmt(exp, st[1], signed=True)),
+                  "class. Your result may be affected by the equipment.", station=station, dev=dev),
                 _("Station median beyond three standard errors of the class median."),
                 [_("Check the balance, burette or glassware at this station with the assistant.")],
             ))
@@ -170,16 +182,28 @@ def assess_group(group: GroupResult, station: int, stats: ClassStats | None,
                                    "this station is also high ({dev} against the class)." if high
                                    else "Equipment at station {station}: the median of all groups "
                                    "at this station is also low ({dev} against the class).",
-                                   station=station, dev=fmt(exp, st[1], signed=True)))
+                                   station=station, dev=dev))
             if swap:
                 causes = [_("See the possible typo above first.")]
+            if rel is None:
+                message = _("{symbol} = {value} is higher than the class (median {median}, robust z = {z})."
+                            if high else
+                            "{symbol} = {value} is lower than the class (median {median}, robust z = {z}).",
+                            symbol=exp.result_symbol, value=fmt(exp, group.mean),
+                            median=fmt(exp, stats.median), z=num(z, 1, signed=True))
+            else:
+                message = _("{symbol} = {value} is {dev} from the expected {expected} for {variant}. "
+                            "That is higher than the class, whose groups typically lie {median} "
+                            "from their expected value (robust z = {z})." if high else
+                            "{symbol} = {value} is {dev} from the expected {expected} for {variant}. "
+                            "That is lower than the class, whose groups typically lie {median} "
+                            "from their expected value (robust z = {z}).",
+                            symbol=exp.result_symbol, value=fmt(exp, group.mean), dev=pct(rel),
+                            expected=g(exp.expected), variant=variant, median=pct(stats.median),
+                            z=num(z, 1, signed=True))
             findings.append(Finding(
                 "outlier_high" if high else "outlier_low",
-                _("{symbol} = {value} is higher than the class (median {median}, robust z = {z})."
-                  if high else
-                  "{symbol} = {value} is lower than the class (median {median}, robust z = {z}).",
-                  symbol=exp.result_symbol, value=fmt(exp, group.mean),
-                  median=fmt(exp, stats.median), z=num(z, 1, signed=True)),
+                message,
                 _("Robust z-score beyond ±{limit} against {n} groups.", limit=g(Z_LIMIT), n=stats.n),
                 causes,
             ))

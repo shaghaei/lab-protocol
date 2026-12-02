@@ -6,7 +6,7 @@
 
 {% if chart %}
 <figure>{{ chart|safe }}
-  <figcaption>{{ _("One row per station. A red station name means its groups deviate together.") }}</figcaption>
+  <figcaption>{{ _("One row per station. A red station name means its groups deviate together.") }}{% if mixed %} {{ _("Values are deviations from the expected value of each group's substance.") }}{% endif %}</figcaption>
 </figure>
 <div class="table-wrap">
 <table class="data">
@@ -16,7 +16,7 @@
   <tr>
     <td>{{ _("Station {n}", n=r.station) }}</td><td class="n">{{ r.n }}</td>
     {% if r.info %}
-    <td class="n">{{ fmt(exp, r.info[0]) }}</td><td class="n">{{ fmt(exp, r.info[1], True) }}</td>
+    {% if mixed %}<td class="n">{{ pct(r.info[0]) }}</td><td class="n">{{ pct(r.info[1]) }}</td>{% else %}<td class="n">{{ fmt(exp, r.info[0]) }}</td><td class="n">{{ fmt(exp, r.info[1], True) }}</td>{% endif %}
     <td>{% if r.info[2] %}<span class="badge crit">{{ _("Check equipment") }}</span>{% else %}<span class="badge ok">{{ _("In line") }}</span>{% endif %}</td>
     {% else %}
     <td colspan="3" class="muted">{{ _("Too few groups to compare") }}</td>

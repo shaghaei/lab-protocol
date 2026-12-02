@@ -87,3 +87,17 @@
   translation or a placeholder is lost. Custom experiments from the builder are not translated; they keep
   the language they were written in.
 
+## ADR-013: Different substances are compared by percent deviation from their expected value
+- **Context:** in many practicals each group gets another salt or sample. With four salts and twelve groups
+  there are three groups per salt, too few for a robust comparison within one salt (the class comparison
+  needs at least five), and the results themselves (x = 2, 5, 7) cannot be pooled.
+- **Decision:** a step can hold several substances, each with its own expected result, constants and
+  groups. Each group is calculated with its substance's constants; for the class and station comparison
+  its result becomes the deviation from the expected value in percent, and median, MAD and the station
+  test run on that common scale. Typo and spread checks still use the group's own runs.
+- **Consequences:** every group is compared with the whole class, and a substance that is systematically
+  off for everyone shows up in the substance table and chart. A substance that is harder by nature also
+  flags its groups as lower than the class; the finding names the substance and the class's typical
+  deviation so the teacher can judge it. A step with several substances cannot pass a single value on to
+  a later step.
+

@@ -40,6 +40,8 @@ def _n(singular: str, plural: str, n: int, **values) -> str:
 
 def num(value: float, decimals: int, signed: bool = False) -> str:
     """A number with a fixed number of decimals and the decimal mark of the language."""
+    if round(value, decimals) == 0:
+        value = 0.0                     # no "-0.0"
     text = f"{value:{'+' if signed else ''}.{decimals}f}"
     return text.replace(".", ",") if _current.get() == "de" else text
 

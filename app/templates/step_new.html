@@ -6,7 +6,7 @@
 <p class="lead">{{ _("A step is one part of the experiment, done by some of the groups. If it needs a value that an earlier step measures, link it: the class result of that step is filled in for the groups automatically.") }}</p>
 
 {% if problems %}
-<div class="alert crit" role="alert"><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+<div class="alert crit" role="alert"><strong>{{ _("Before adding the step, fix these:") }}</strong><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
 {% endif %}
 
 <div class="steps-form">
@@ -15,33 +15,76 @@
   <p class="muted">{{ _("Any experiment of the catalog, including your own from Create experiment.") }}</p>
   <div class="pick">
     {% for e in experiments %}
-    <a class="cat-{{ e.category|lower|replace(' ', '-') }}" href="?experiment={{ e.id }}" {% if chosen and chosen.id == e.id %}aria-current="true"{% endif %}><b>{{ e.result_symbol }}</b>{{ _(e.title) }}</a>
+    <a class="cat-{{ e.category|lower|replace(' ', '-') }}" href="?experiment={{ e.id }}&mode={{ mode }}" {% if chosen and chosen.id == e.id %}aria-current="true"{% endif %}><b>{{ e.result_symbol }}</b>{{ _(e.title) }}</a>
     {% endfor %}
   </div>
 </section>
 
 {% if chosen %}
+<section class="step">
+  <h2>{{ _("How do the groups share the work?") }}</h2>
+  <div class="modes">
+    <a href="?experiment={{ chosen.id }}&mode=same" {% if mode == 'same' %}aria-current="true"{% endif %}>
+      <strong>{{ _("Same substance for all groups") }}</strong>
+      <span>{{ _("Every group of this step measures the same thing; each is compared with the others. Link it to an earlier step to build a chain.") }}</span>
+    </a>
+    <a href="?experiment={{ chosen.id }}&mode=substances" {% if mode == 'substances' %}aria-current="true"{% endif %}>
+      <strong>{{ _("Different substances") }}</strong>
+      <span>{{ _("Groups get different substances or concentrations, each with its own expected result. Groups are compared by their deviation from that value, so all substances share one scale.") }}</span>
+    </a>
+  </div>
+</section>
+
 <form method="post">
   <input type="hidden" name="experiment" value="{{ chosen.id }}">
+  <input type="hidden" name="mode" value="{{ mode }}">
   <section class="step">
-    <h2>{{ _("Name and groups") }}</h2>
+    <h2>{{ _("Name of the step") }}</h2>
     <div class="grid-fields">
       <label class="wide"><span class="lbl">{{ _("Name of the step") }}</span>
-        <input name="title" placeholder="{{ _(chosen.title) }}">
-        <small>{{ _("For example “Find the factor of our NaOH solution”. Leave empty to use the experiment's name.") }}</small>
+        <input name="title" value="{{ form.get('title', '') }}" placeholder="{{ _(chosen.title) }}">
+        <small>{% if mode == 'substances' %}{{ _("For example “Water of crystallization of four salts”.") }}{% else %}{{ _("For example “Find the factor of our NaOH solution”. Leave empty to use the experiment's name.") }}{% endif %}</small>
       </label>
-    </div>
-    <p class="lbl" style="margin:16px 0 0;font-weight:500">{{ _("Groups doing this step") }}</p>
-    <div class="checks">
-      {% for g in course.groups %}
-      <label><input type="checkbox" name="groups" value="{{ g }}">{{ g }}{% if g not in free_groups %} <span class="muted">{{ _("(has a step)") }}</span>{% endif %}</label>
-      {% endfor %}
     </div>
   </section>
 
+  {% if mode == 'substances' %}
+  <section class="step">
+    <h2>{{ _("Substances and their groups") }}</h2>
+    <p class="muted">{{ _("One row per substance: its name, the result a careful group should get, the constants that differ, and the groups that work with it. Leave unused rows empty.") }}{% if chosen.variants %} {{ _("The rows are filled with common substances for this experiment; change or empty them as you like.") }}{% endif %}</p>
+    {% for r in rows %}{% set i = loop.index %}
+    <fieldset class="substance">
+      <legend>{{ _("Substance {i}", i=i) }}</legend>
+      <div class="grid-fields">
+        <label><span class="lbl">{{ _("Name") }}</span><input name="v{{ i }}_name" value="{{ r.name }}" autocomplete="off" placeholder="{{ _("for example MgSO₄·7H₂O") }}"></label>
+        <label><span class="lbl">{{ _("Expected result") }} ({{ chosen.result_symbol }}{% if chosen.result_unit %}, {{ chosen.result_unit }}{% endif %})</span><input name="v{{ i }}_expected" value="{{ r.expected }}" inputmode="decimal"></label>
+        {% for c in chosen.constants %}
+        <label><span class="lbl">{{ _(c.label) }}{% if c.unit %} [{{ c.unit }}]{% endif %}</span><input name="v{{ i }}_c_{{ c.key }}" value="{{ r.constants.get(c.key, '') }}" inputmode="decimal"></label>
+        {% endfor %}
+      </div>
+      <p class="lbl" style="margin:12px 0 0;font-weight:500">{{ _("Groups with this substance") }}</p>
+      <div class="checks">
+        {% for g in course.groups %}
+        <label><input type="checkbox" name="v{{ i }}_groups" value="{{ g }}" {% if g in r.groups %}checked{% endif %}>{{ g }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="step">
+    <h2>{{ _("Groups doing this step") }}</h2>
+    <div class="checks">
+      {% for g in course.groups %}
+      <label><input type="checkbox" name="groups" value="{{ g }}" {% if g in form.get('groups', []) %}checked{% endif %}>{{ g }}{% if g not in free_groups %} <span class="muted">{{ _("(has a step)") }}</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   <section class="step">
     <h2>{{ _("Values from earlier steps") }}</h2>
-    {% if steps %}
+    {% if sources %}
     <p class="muted">{{ _("For each value, choose whether groups measure it or it comes from an earlier step's class median.") }}</p>
     <table class="rows">
       <thead><tr><th>{{ _("Value") }}</th><th>{{ _("Source") }}</th></tr></thead>
@@ -52,7 +95,7 @@
         <td data-label="{{ _("Source") }}">
           <select name="link_{{ q.key }}">
             <option value="">{{ _("Groups measure it") }}</option>
-            {% for st in steps %}{% set e = step_titles[st.id] %}
+            {% for st in sources %}{% set e = step_titles[st.id] %}
             <option value="{{ st.id }}" {% if q.key == 'f_NaOH' and e and e.id == 'naoh-titer' %}selected{% endif %}>{{ _("Result of step {n}", n=st.position) }}: {{ _(st.title) }} ({{ e.result_symbol if e else '' }})</option>
             {% endfor %}
           </select>
@@ -62,7 +105,7 @@
       </tbody>
     </table>
     {% else %}
-    <p class="muted">{{ _("This is the first step, so all values are measured by the groups.") }}</p>
+    <p class="muted">{{ _("No earlier step can pass on a value, so all values are measured by the groups.") }}</p>
     {% endif %}
   </section>
 

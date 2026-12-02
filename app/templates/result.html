@@ -3,11 +3,12 @@
 {% block content %}
 {% include "_exp_header.html" %}
 
-<h2 style="margin-top:0">{{ _("Group {code}, station {station}", code=me.group_code, station=me.station) }}</h2>
+<h2 style="margin-top:0">{{ _("Group {code}, station {station}", code=me.group_code, station=me.station) }}{% if me.variant %}, {{ me.variant.name }}{% endif %}</h2>
 <div class="result-line">
   <span class="result-big"><span class="sym">{{ exp.result_symbol }} =</span>{{ me.result.mean|fmt(exp.result_decimals) }}{% if exp.result_unit %}<span class="unit">{{ exp.result_unit }}</span>{% endif %}</span>
   {% if me.result.rsd_percent is not none %}<span class="muted">{{ _("Spread between runs: RSD {rsd} %", rsd=me.result.rsd_percent|fmt(2)) }}</span>{% endif %}
 </div>
+{% if me.variant %}<p class="muted">{{ _("Expected for {name}: {value}, so your result is {dev} from it.", name=me.variant.name, value=fmt(exp, exp.expected), dev=pct(me.rel)) }}</p>{% endif %}
 <p class="muted">{{ _("Submitted {time} UTC. Values are locked.", time=me.submitted_at[:16]|replace('T', ' ')) }}{% if me.source == 'synthetic' %} {{ _("Synthetic demo data.") }}{% endif %}</p>
 
 {% if not me.findings %}
@@ -44,7 +45,7 @@
 <h2>{{ _("Your result against the class") }}</h2>
 {% if chart %}
 <figure>{{ chart|safe }}
-  <figcaption>{{ _("Each dot is one group's mean. The shaded zone is the class median ±3 robust standard deviations ({n} groups). Your group is the pink dot.", n=stats.n) }}</figcaption>
+  <figcaption>{% if mixed %}{{ _("Each dot is one group, shown as its deviation from the expected value of its substance, so all substances share one scale. The shaded zone is the class median ±3 robust standard deviations ({n} groups). Your group is the pink dot.", n=stats.n) }}{% else %}{{ _("Each dot is one group's mean. The shaded zone is the class median ±3 robust standard deviations ({n} groups). Your group is the pink dot.", n=stats.n) }}{% endif %}</figcaption>
 </figure>
 {% else %}
 <p>{{ _("Fewer than 5 groups have submitted, so there is no class comparison yet.") }}</p>

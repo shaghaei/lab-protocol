@@ -53,7 +53,7 @@ def from_content() -> set:
         keys |= {q.label for q in e.quantities} | {q.help_text for q in e.quantities if q.help_text}
         keys |= {c.label for c in e.constants}
     keys |= {"Demo course: acid-base chain", "Find the factor of our NaOH solution",
-             "Acetic acid in the class vinegar"}
+             "Acetic acid in the class vinegar", "Water of crystallization of four salts"}
     return keys
 
 

@@ -41,6 +41,18 @@
     </div>
   </div>
 
+  {% if scope and scope.step and scope.step.variants %}
+  <div class="linked substances-box">
+    <h3>{{ _("Substances in this step") }}</h3>
+    <p class="muted" style="margin-top:0">{{ _("Your group's substance decides the constants and the expected result used for your calculation.") }}</p>
+    <ul class="plain">
+      {% for v in scope.step.variants %}
+      <li><strong>{{ v.name }}</strong>: {{ v.groups|join(', ') }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
   {% if linked %}
   <div class="linked">
     <h3>{{ _("Taken from earlier steps") }}</h3>

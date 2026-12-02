@@ -8,6 +8,7 @@ Two areas share the same pages:
 import csv
 import io
 import re
+from statistics import median
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,8 +18,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, builder, chain, db, i18n
-from .analysis import Z_LIMIT, assess_group, class_stats, fmt, robust_z, station_deviations
+from . import auth, builder, chain, db, i18n, variants
+from .analysis import Z_LIMIT, assess_group, class_stats, fmt, pct, robust_z, station_deviations
 from .calc import evaluate_group, validate_run
 from .charts import strip_chart
 from .experiments import CATEGORIES, TEMPLATES, UNITS
@@ -50,7 +51,7 @@ app = FastAPI(title="Lab Protocol", lifespan=lifespan)
 app.add_middleware(i18n.LanguageMiddleware)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates.env.globals.update(KIND_LABELS=KIND_LABELS, CATEGORIES=CATEGORIES, UNITS=UNITS,
-                             _=_, _n=_n, lang=i18n.lang, LANGS=i18n.LANGS)
+                             _=_, _n=_n, lang=i18n.lang, LANGS=i18n.LANGS, pct=pct)
 templates.env.filters["fmt"] = i18n.num
 templates.env.filters["g"] = i18n.g
 
@@ -92,24 +93,51 @@ class Scope:
         return self.role == "teacher"
 
 
-def class_view(conn, exp, step_id: int = 0) -> dict:
-    """Evaluate every submission of one experiment (in one scope) against the whole class."""
+def class_view(conn, exp, step_id: int = 0, step: dict | None = None) -> dict:
+    """Evaluate every submission of one experiment (in one scope) against the whole class.
+
+    In a step with different substances, each group is calculated with its substance's
+    constants, and the class comparison uses the deviation from each substance's expected
+    value in percent (see app/variants.py)."""
     subs = db.list_submissions(conn, exp.id, step_id)
+    mixed = bool(step and step.get("variants"))
     for s in subs:
-        s["result"] = evaluate_group(s["runs"], exp)
-    stats = class_stats([s["result"].mean for s in subs], exp)
+        s["variant"] = variants.variant_of(step, s["group_code"]) if mixed else None
+        s["exp"] = variants.for_variant(exp, s["variant"])
+        s["result"] = evaluate_group(s["runs"], s["exp"])
+        s["rel"] = variants.rel_dev(s["result"].mean, s["exp"].expected) if mixed else None
+        s["value"] = s["rel"] if mixed else s["result"].mean
+    floor = variants.rel_floor(exp) if mixed else None
+    stats = class_stats([s["value"] for s in subs], exp, floor)
     by_station = {}
     for s in subs:
-        by_station.setdefault(s["station"], []).append(s["result"].mean)
+        by_station.setdefault(s["station"], []).append(s["value"])
     stations = station_deviations(by_station, stats) if stats else {}
     for s in subs:
-        s["findings"] = assess_group(s["result"], s["station"], stats, stations, exp)
-        s["z"] = robust_z(s["result"].mean, stats) if stats else None
-    return {"subs": subs, "stats": stats, "stations": stations, "by_station": by_station}
+        name = s["variant"]["name"] if s["variant"] else ""
+        s["findings"] = assess_group(s["result"], s["station"], stats, stations, s["exp"],
+                                     rel=s["rel"], variant=name)
+        s["z"] = robust_z(s["value"], stats) if stats else None
+    summary = []
+    if mixed:
+        for v in step["variants"]:
+            mine = [s for s in subs if s["variant"] is v]
+            summary.append({
+                "variant": v, "exp": variants.for_variant(exp, v), "n": len(mine),
+                "median": median(s["result"].mean for s in mine) if mine else None,
+                "rel": median(s["rel"] for s in mine) if mine else None,
+                "flagged": sum(1 for s in mine if s["findings"]),
+            })
+    return {"subs": subs, "stats": stats, "stations": stations, "by_station": by_station,
+            "mixed": mixed, "summary": summary}
 
 
-def chart(exp, stats, rows, caption):
+def chart(exp, stats, rows, caption, mixed: bool = False):
     band = (stats.median - Z_LIMIT * stats.spread, stats.median + Z_LIMIT * stats.spread)
+    if mixed:
+        return strip_chart(rows, stats.median, band, stats.spread, caption, variants.REL_DECIMALS,
+                           _("Deviation from the expected value of the substance [%]"), unit="%",
+                           max_window=25)
     unit = f" [{exp.result_unit}]" if exp.result_unit else ""
     return strip_chart(rows, stats.median, band, stats.spread, caption, exp.result_decimals,
                        f"{_(exp.result_label)}, {exp.result_symbol}{unit}")
@@ -151,6 +179,7 @@ async def handle_entry(request: Request, sc: Scope):
     if st is None or int(st) not in exp.station_numbers:
         errors.append(_("Choose your lab station."))
 
+    run_exp = variants.for_variant(exp, variants.variant_of(sc.step, code))
     waiting = False
     for key, link in ctx["linked"].items():
         if link["value"] is None:
@@ -165,7 +194,7 @@ async def handle_entry(request: Request, sc: Scope):
             if link["value"] is not None:
                 run[key] = round(link["value"], exp.quantity(key).decimals)
         if not waiting:
-            errors.extend(validate_run(run, exp, i)[0])
+            errors.extend(validate_run(run, run_exp, i)[0])
         runs.append(run)
     if errors:
         return render_entry(request, sc, values, errors, 400)
@@ -173,48 +202,58 @@ async def handle_entry(request: Request, sc: Scope):
     return RedirectResponse(f"/s/{sid}", status_code=303)
 
 
+def points(subs, me_id=None) -> list:
+    return [(s["group_code"], s["value"], s["id"] == me_id, bool(s["findings"])) for s in subs]
+
+
 def render_class(request, sc: Scope):
-    cv = class_view(conn_of(request), sc.exp, sc.step_id)
+    cv = class_view(conn_of(request), sc.exp, sc.step_id, sc.step)
     svg = None
-    if cv["stats"]:
-        pts = [(s["group_code"], s["result"].mean, False, bool(s["findings"])) for s in cv["subs"]]
-        svg = chart(sc.exp, cv["stats"], [(_("All groups"), pts, False)], _("Result of every group"))
+    if cv["stats"] and cv["mixed"]:
+        rows = [(v["variant"]["name"], points([s for s in cv["subs"] if s["variant"] is v["variant"]]),
+                 False) for v in cv["summary"]]
+        svg = chart(sc.exp, cv["stats"], rows, _("Every group against the expected value of its substance"),
+                    mixed=True)
+    elif cv["stats"]:
+        svg = chart(sc.exp, cv["stats"], [(_("All groups"), points(cv["subs"]), False)],
+                    _("Result of every group"))
     subs = sorted(cv["subs"], key=lambda s: (not s["findings"], s["group_code"]))
     return page(request, "class.html", exp=sc.exp, scope=sc, tab="class", subs=subs,
-                stats=cv["stats"], chart=svg, fmt=fmt)
+                stats=cv["stats"], chart=svg, fmt=fmt, mixed=cv["mixed"], summary=cv["summary"])
 
 
 def render_stations(request, sc: Scope):
-    cv = class_view(conn_of(request), sc.exp, sc.step_id)
+    cv = class_view(conn_of(request), sc.exp, sc.step_id, sc.step)
     svg, rows = None, []
     if cv["stats"]:
         chart_rows = []
         for station in sorted(cv["by_station"]):
-            pts = [(s["group_code"], s["result"].mean, False, bool(s["findings"]))
-                   for s in cv["subs"] if s["station"] == station]
+            pts = points([s for s in cv["subs"] if s["station"] == station])
             info = cv["stations"].get(station)
             chart_rows.append((_("Station {n}", n=station), pts, bool(info and info[2])))
             rows.append({"station": station, "n": len(pts), "info": info})
-        svg = chart(sc.exp, cv["stats"], chart_rows, _("Results by lab station"))
+        svg = chart(sc.exp, cv["stats"], chart_rows, _("Results by lab station"), mixed=cv["mixed"])
     return page(request, "stations.html", exp=sc.exp, scope=sc, tab="stations", rows=rows,
-                stats=cv["stats"], chart=svg, fmt=fmt)
+                stats=cv["stats"], chart=svg, fmt=fmt, mixed=cv["mixed"])
 
 
 def render_export(request, sc: Scope):
     exp = sc.exp
-    cv = class_view(conn_of(request), exp, sc.step_id)
+    cv = class_view(conn_of(request), exp, sc.step_id, sc.step)
     buf = io.StringIO()
     w = csv.writer(buf)
     keys = [q.key for q in exp.quantities]
-    w.writerow(["group", "station", "submitted_at", "source", "run", *keys, exp.result_symbol,
-                "group_mean", "group_rsd_percent", "findings"])
+    w.writerow(["group", "substance", "expected", "station", "submitted_at", "source", "run", *keys,
+                exp.result_symbol, "group_mean", "group_rsd_percent", "deviation_percent", "findings"])
     for s in cv["subs"]:
         flags = ";".join(f.kind for f in s["findings"])
         rsd = s["result"].rsd_percent
+        dev = variants.rel_dev(s["result"].mean, s["exp"].expected)
         for r in s["result"].runs:
-            w.writerow([s["group_code"], s["station"], s["submitted_at"], s["source"], r.index,
+            w.writerow([s["group_code"], s["variant"]["name"] if s["variant"] else "",
+                        f"{s['exp'].expected:g}", s["station"], s["submitted_at"], s["source"], r.index,
                         *[r.values[k] for k in keys], f"{r.result:.6g}", f"{s['result'].mean:.6g}",
-                        "" if rsd is None else f"{rsd:.3f}", flags])
+                        "" if rsd is None else f"{rsd:.3f}", f"{dev:.3f}", flags])
     name = f"{sc.course['code']}-step{sc.step['position']}" if sc.step else exp.id
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
@@ -286,30 +325,34 @@ def result(request: Request, sid: int):
             return sc
     else:
         sc = catalog_scope(request, sub["experiment_id"])
-    exp = sc.exp
-    cv = class_view(conn, exp, sc.step_id)
+    cv = class_view(conn, sc.exp, sc.step_id, sc.step)
     me = next(s for s in cv["subs"] if s["id"] == sid)
+    exp = me["exp"]
     warnings = [w for i, r in enumerate(me["runs"], start=1) for w in validate_run(r, exp, i)[1]]
     svg = standing = None
     if cv["stats"]:
-        pts = [(s["group_code"], s["result"].mean, s["id"] == sid, bool(s["findings"])) for s in cv["subs"]]
-        st_pts = [p for p, s in zip(pts, cv["subs"]) if s["station"] == me["station"]]
+        rows = [(_("All groups"), points(cv["subs"], sid), False)]
+        if me["variant"]:
+            rows.append((me["variant"]["name"],
+                         points([s for s in cv["subs"] if s["variant"] is me["variant"]], sid), False))
         st_flag = cv["stations"].get(me["station"], (0, 0, False))[2]
-        svg = chart(exp, cv["stats"], [(_("All groups"), pts, False),
-                                       (_("Station {n}", n=me["station"]), st_pts, st_flag)],
-                    _("Result of group {code} against the class", code=me["group_code"]))
+        rows.append((_("Station {n}", n=me["station"]),
+                     points([s for s in cv["subs"] if s["station"] == me["station"]], sid), st_flag))
+        svg = chart(exp, cv["stats"], rows,
+                    _("Result of group {code} against the class", code=me["group_code"]),
+                    mixed=cv["mixed"])
         med = cv["stats"].median
-        mine = abs(me["result"].mean - med)
+        mine = abs(me["value"] - med)
         others = [s for s in cv["subs"] if s["id"] != sid]
         standing = {
-            "closer_than": round(100 * sum(abs(s["result"].mean - med) > mine for s in others) / len(others)),
+            "closer_than": round(100 * sum(abs(s["value"] - med) > mine for s in others) / len(others)),
             "in_zone": sum(1 for s in cv["subs"] if abs(s["z"]) <= Z_LIMIT),
             "n": len(cv["subs"]),
             "dots": [("me" if s["id"] == sid else "on" if abs(s["z"]) <= Z_LIMIT else "")
                      for s in sorted(cv["subs"], key=lambda s: abs(s["z"]))],
         }
     return page(request, "result.html", exp=exp, scope=sc, tab="class", me=me, stats=cv["stats"],
-                chart=svg, warnings=warnings, fmt=fmt, standing=standing)
+                chart=svg, warnings=warnings, fmt=fmt, standing=standing, mixed=cv["mixed"])
 
 
 # builder -----------------------------------------------------------------------
@@ -468,8 +511,9 @@ def course_home(request: Request, code: str, error: str = ""):
                 links.append({"label": _(exp.quantity(key).label), "key": key,
                               "position": source["position"]})
         done = {s["group_code"] for s in db.list_submissions(conn, st["experiment_id"], st["id"])}
+        summary = class_view(conn, exp, st["id"], st)["summary"] if st["variants"] else []
         steps.append({**st, "exp": exp, "value": value, "n": n, "links": links, "done": done,
-                      "category_class": exp.category.lower().replace(" ", "-")})
+                      "summary": summary, "category_class": exp.category.lower().replace(" ", "-")})
     return page(request, "course_home.html", nav="courses", course=course, role=role, steps=steps,
                 fmt=fmt)
 
@@ -495,19 +539,26 @@ def course_logout(request: Request, code: str):
     return resp
 
 
+def step_page(request, course, exp, mode: str, problems=None, rows=None, form=None, status=200):
+    conn = conn_of(request)
+    steps = db.list_steps(conn, course["code"])
+    taken = {g for st in steps for g in st["groups"]}
+    return page(request, "step_new.html", nav="courses", course=course, chosen=exp, mode=mode,
+                experiments=db.list_experiments(conn),
+                sources=[st for st in steps if not st["variants"]],
+                step_titles={st["id"]: db.get_experiment(conn, st["experiment_id"]) for st in steps},
+                free_groups=[g for g in course["groups"] if g not in taken],
+                rows=rows or (variants.form_rows(exp) if exp else []), form=form or {},
+                problems=problems or [], status=status)
+
+
 @app.get("/c/{code}/steps/new", response_class=HTMLResponse)
-def step_form(request: Request, code: str, experiment: str = ""):
+def step_form(request: Request, code: str, experiment: str = "", mode: str = "same"):
     course = course_or_404(request, code)
     if auth.role_in(request, code) != "teacher":
         return RedirectResponse(f"/c/{code}", status_code=303)
-    conn = conn_of(request)
-    exp = db.get_experiment(conn, experiment) if experiment else None
-    steps = db.list_steps(conn, code)
-    taken = {g for st in steps for g in st["groups"]}
-    return page(request, "step_new.html", nav="courses", course=course, chosen=exp,
-                experiments=db.list_experiments(conn), steps=steps,
-                step_titles={st["id"]: db.get_experiment(conn, st["experiment_id"]) for st in steps},
-                free_groups=[g for g in course["groups"] if g not in taken], problems=[])
+    exp = db.get_experiment(conn_of(request), experiment) if experiment else None
+    return step_page(request, course, exp, "substances" if mode == "substances" else "same")
 
 
 @app.post("/c/{code}/steps/new", response_class=HTMLResponse)
@@ -518,21 +569,25 @@ async def step_create(request: Request, code: str):
     conn = conn_of(request)
     form = await request.form()
     exp = experiment_or_404(request, form.get("experiment", ""))
-    groups = [g for g in form.getlist("groups") if g in course["groups"]]
-    steps = {st["id"]: st for st in db.list_steps(conn, code)}
+    mode = "substances" if form.get("mode") == "substances" else "same"
+    sources = {st["id"]: st for st in db.list_steps(conn, code) if not st["variants"]}
     links = {}
     for q in exp.quantities:
         src = form.get(f"link_{q.key}", "")
-        if src and src.isdigit() and int(src) in steps:
+        if src and src.isdigit() and int(src) in sources:
             links[q.key] = int(src)
-    problems = [] if groups else [_("Choose at least one group for this step.")]
+    rows, mixed = None, []
+    if mode == "substances":
+        mixed, problems, rows = variants.read_form(form, exp, course["groups"])
+        groups = [g for v in mixed for g in v["groups"]]
+    else:
+        groups = [g for g in form.getlist("groups") if g in course["groups"]]
+        problems = [] if groups else [_("Choose at least one group for this step.")]
     if problems:
-        return page(request, "step_new.html", nav="courses", course=course, chosen=exp,
-                    experiments=db.list_experiments(conn), steps=list(steps.values()),
-                    step_titles={i: db.get_experiment(conn, st["experiment_id"]) for i, st in steps.items()},
-                    free_groups=course["groups"], problems=problems, status=400)
+        return step_page(request, course, exp, mode, problems, rows,
+                         {"title": form.get("title", ""), "groups": form.getlist("groups")}, 400)
     title = form.get("title", "").strip() or exp.title
-    db.add_step(conn, code, exp.id, title, groups, links)
+    db.add_step(conn, code, exp.id, title, sorted(groups), links, mixed)
     return RedirectResponse(f"/c/{code}", status_code=303)
 
 

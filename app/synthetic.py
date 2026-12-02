@@ -61,15 +61,17 @@ def sim_pipette(rng, mech):
     return {"m_empty": m_empty, "m_full": m_full, "T_water": t}
 
 
-def sim_hydrate(rng, mech):
+def sim_hydrate(rng, mech, m_salt=159.61, x0=5):
+    """A salt hydrate; the defaults are copper sulfate pentahydrate. Faults scale with x0."""
     c = round(rng.uniform(18, 25), 4)
     mh = rng.uniform(0.9, 1.2)
-    n = mh / 249.685
-    x = 4.97 + rng.gauss(0, 0.02)
-    x += {"incomplete": -rng.uniform(0.2, 0.3), "overheated": rng.uniform(0.15, 0.25),
-          "station": -0.12}.get(mech, 0)
+    n = mh / (m_salt + x0 * 18.015)
+    k = x0 / 5
+    x = x0 - 0.03 * k + rng.gauss(0, 0.02 * k)
+    x += {"incomplete": -rng.uniform(0.2, 0.3) * k, "overheated": rng.uniform(0.15, 0.25) * k,
+          "station": -0.12 * k}.get(mech, 0)
     m_before = c + mh
-    m_after = c + n * 159.61 + n * (5 - x) * 18.015
+    m_after = c + n * m_salt + n * (x0 - x) * 18.015
     return {"m_crucible": c, "m_before": round(m_before + rng.gauss(0, 0.0001), 4),
             "m_after": round(m_after + rng.gauss(0, 0.0001), 4)}
 

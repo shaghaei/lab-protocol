@@ -63,6 +63,8 @@ class Experiment:
     procedure: list = field(default_factory=list)
     sources: list = field(default_factory=list)       # [["title", "url"], ...]
     builtin: bool = False
+    # substances a teacher can give to different groups: [{"name", "expected", "constants": {key: value}}]
+    variants: list = field(default_factory=list)
 
     @property
     def station_numbers(self) -> tuple:
@@ -276,11 +278,12 @@ PIPETTE = Experiment(
 
 HYDRATE = Experiment(
     id="hydrate-water",
-    title="Water of crystallization in copper sulfate",
+    title="Water of crystallization in a salt hydrate",
     category="Gravimetry",
-    summary="Heat blue copper sulfate hydrate until it turns white and weigh the water that "
-            "left. The ratio of water to anhydrous salt gives the number of water molecules "
-            "per formula unit.",
+    summary="Heat a salt hydrate, for example blue copper sulfate, until all water of "
+            "crystallization has left, and weigh the loss. The ratio of water to anhydrous salt "
+            "gives the number of water molecules per formula unit. A course can give different "
+            "salts to different groups.",
     quantities=[
         Q("m_crucible", "Mass of the empty crucible", "g", 5.0, 100.0, 4, 21.4530, ""),
         Q("m_before", "Crucible with hydrate", "g", 5.0, 100.0, 4, 22.5012, "Before heating."),
@@ -288,8 +291,8 @@ HYDRATE = Experiment(
           "After cooling in the desiccator, constant mass."),
     ],
     constants=[C("M_H2O", "Molar mass of water", 18.015, "g/mol"),
-               C("M_CuSO4", "Molar mass of CuSO4", 159.61, "g/mol")],
-    formula="((m_before - m_after) / M_H2O) / ((m_after - m_crucible) / M_CuSO4)",
+               C("M_salt", "Molar mass of the anhydrous salt", 159.61, "g/mol")],
+    formula="((m_before - m_after) / M_H2O) / ((m_after - m_crucible) / M_salt)",
     result_label="Water of crystallization", result_symbol="x", result_unit="mol/mol",
     result_decimals=2,
     expected=5.0, tolerance_percent=4, min_spread=0.03, max_rsd_percent=2.0, runs=2,
@@ -299,18 +302,25 @@ HYDRATE = Experiment(
         "The salt took up moisture while cooling outside the desiccator.",
     ],
     causes_high=[
-        "Overheated: copper sulfate began to decompose and lost more than water.",
+        "Overheated: the salt began to decompose and lost more than water.",
         "Salt spattered out of the crucible during heating.",
         "Crucible not dried beforehand, so it lost mass itself.",
     ],
     procedure=[
         "Heat the empty crucible, cool it in the desiccator and weigh it.",
-        "Add about 1 g of copper sulfate pentahydrate and weigh again.",
-        "Heat gently until the salt is white, cool in the desiccator, weigh.",
+        "Add about 1 g of the salt hydrate and weigh again.",
+        "Heat gently until no more water escapes (copper sulfate turns white), cool in the "
+        "desiccator, weigh.",
         "Repeat heating and weighing until the mass stays constant. Do a second sample.",
     ],
     sources=[],
     builtin=True,
+    variants=[
+        {"name": "CuSO₄·5H₂O", "expected": 5, "constants": {"M_salt": 159.61}},
+        {"name": "MgSO₄·7H₂O", "expected": 7, "constants": {"M_salt": 120.37}},
+        {"name": "BaCl₂·2H₂O", "expected": 2, "constants": {"M_salt": 208.23}},
+        {"name": "CaSO₄·2H₂O", "expected": 2, "constants": {"M_salt": 136.14}},
+    ],
 )
 
 HYDROGEN = Experiment(

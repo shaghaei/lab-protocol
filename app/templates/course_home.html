@@ -25,12 +25,29 @@
     <div class="mini" aria-hidden="true"><span class="tile-no">{{ st.position }}</span>{{ st.exp.result_symbol }}</div>
     <div class="step-card">
       <h3>{{ _("Step {n}", n=st.position) }}: {{ _(st.title) }}</h3>
-      <p class="meta">{{ _(st.exp.title) }}, {{ _n("{n} run per group", "{n} runs per group", st.exp.runs) }}</p>
+      <p class="meta">{{ _(st.exp.title) }}, {{ _n("{n} run per group", "{n} runs per group", st.exp.runs) }}{% if st.summary %}, {{ _n("{n} substance", "{n} substances", st.summary|length) }}{% endif %}</p>
       {% for l in st.links %}<p class="uses">{{ _("{label} comes from the result of step {position}", label=l.label, position=l.position) }}</p>{% endfor %}
+      {% if st.summary %}
+      <table class="data substances">
+        <thead><tr><th>{{ _("Substance") }}</th><th>{{ _("Groups") }}</th><th class="n">{{ _("Expected") }}</th><th class="n">{{ _("Median so far") }}</th><th class="n">{{ _("Deviation") }}</th></tr></thead>
+        <tbody>
+        {% for v in st.summary %}
+        <tr>
+          <td><strong>{{ v.variant.name }}</strong></td>
+          <td><div class="groups">{% for g in v.variant.groups %}<span class="{{ 'done' if g in st.done }}" title="{{ _("submitted") if g in st.done else _("not submitted yet") }}">{{ g }}{% if g in st.done %} ✓{% endif %}</span>{% endfor %}</div></td>
+          <td class="n">{{ fmt(v.exp, v.exp.expected) }}</td>
+          <td class="n">{% if v.median is not none %}{{ fmt(v.exp, v.median) }}{% else %}–{% endif %}</td>
+          <td class="n">{% if v.rel is not none %}{{ pct(v.rel) }}{% else %}–{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
       <div class="groups" aria-label="{{ _("Groups in this step") }}">
         {% for g in st.groups %}<span class="{{ 'done' if g in st.done }}" title="{{ _("submitted") if g in st.done else _("not submitted yet") }}">{{ g }}{% if g in st.done %} ✓{% endif %}</span>{% endfor %}
       </div>
       <p>{% if st.value is not none %}{{ _("Class result so far:") }} <strong>{{ st.exp.result_symbol }} = {{ fmt(st.exp, st.value) }}</strong>, {{ _n("median of {n} group.", "median of {n} groups.", st.n) }}{% else %}<span class="muted">{{ _("No results yet.") }}</span>{% endif %}</p>
+      {% endif %}
       <div class="actions">
         <a class="button" href="/c/{{ course.code }}/s/{{ st.id }}/new">{{ _("Enter values") }}</a>
         <a class="button quiet" href="/c/{{ course.code }}/s/{{ st.id }}/class">{{ _("Class") }}</a>

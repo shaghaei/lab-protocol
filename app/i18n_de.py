@@ -353,7 +353,6 @@ DE = {
     "Choose the experiment": "Versuch wählen",
     "Any experiment of the catalog, including your own from Create experiment.":
         "Jeder Versuch aus dem Katalog, auch eigene aus „Versuch erstellen“.",
-    "Name and groups": "Name und Gruppen",
     "Name of the step": "Name des Schritts",
     "For example “Find the factor of our NaOH solution”. Leave empty to use the experiment's name.":
         "Zum Beispiel „Faktor unserer NaOH-Lösung bestimmen“. Leer lassen, um den Namen des Versuchs zu verwenden.",
@@ -366,8 +365,6 @@ DE = {
     "Source": "Herkunft",
     "Groups measure it": "Die Gruppen messen ihn",
     "Result of step {n}": "Ergebnis von Schritt {n}",
-    "This is the first step, so all values are measured by the groups.":
-        "Dies ist der erste Schritt, daher messen die Gruppen alle Werte selbst.",
     "Add step": "Schritt hinzufügen",
     "Choose at least one group for this step.": "Wählen Sie mindestens eine Gruppe für diesen Schritt.",
     "A later step takes a value from this step. Remove that step first.":
@@ -583,32 +580,22 @@ DE = {
         "Erneut wiegen, Wassertemperatur notieren. Viermal wiederholen.",
 
     # built-in experiment: hydrate ----------------------------------------------------------
-    "Water of crystallization in copper sulfate": "Kristallwasser in Kupfersulfat",
-    "Heat blue copper sulfate hydrate until it turns white and weigh the water that left. The ratio of water to anhydrous salt gives the number of water molecules per formula unit.":
-        "Blaues Kupfersulfat-Hydrat erhitzen, bis es weiß wird, und das entwichene Wasser durch Wägung bestimmen. Das Verhältnis von Wasser zu wasserfreiem Salz ergibt die Zahl der Wassermoleküle pro Formeleinheit.",
     "Mass of the empty crucible": "Masse des leeren Tiegels",
     "Crucible with hydrate": "Tiegel mit Hydrat",
     "Before heating.": "Vor dem Erhitzen.",
     "Crucible after heating": "Tiegel nach dem Erhitzen",
     "After cooling in the desiccator, constant mass.": "Nach dem Abkühlen im Exsikkator, Massenkonstanz.",
     "Molar mass of water": "Molare Masse von Wasser",
-    "Molar mass of CuSO4": "Molare Masse von CuSO4",
     "Water of crystallization": "Kristallwasser",
     "Not heated to constant mass: some water is still in the salt.":
         "Nicht bis zur Massenkonstanz erhitzt: Im Salz ist noch Wasser.",
     "The salt took up moisture while cooling outside the desiccator.":
         "Das Salz hat beim Abkühlen außerhalb des Exsikkators Feuchtigkeit aufgenommen.",
-    "Overheated: copper sulfate began to decompose and lost more than water.":
-        "Zu stark erhitzt: Kupfersulfat begann sich zu zersetzen und verlor mehr als nur Wasser.",
     "Salt spattered out of the crucible during heating.": "Beim Erhitzen ist Salz aus dem Tiegel gespritzt.",
     "Crucible not dried beforehand, so it lost mass itself.":
         "Tiegel vorher nicht ausgeglüht, sodass er selbst an Masse verlor.",
     "Heat the empty crucible, cool it in the desiccator and weigh it.":
         "Den leeren Tiegel ausglühen, im Exsikkator abkühlen lassen und wiegen.",
-    "Add about 1 g of copper sulfate pentahydrate and weigh again.":
-        "Etwa 1 g Kupfersulfat-Pentahydrat zugeben und erneut wiegen.",
-    "Heat gently until the salt is white, cool in the desiccator, weigh.":
-        "Vorsichtig erhitzen, bis das Salz weiß ist, im Exsikkator abkühlen lassen, wiegen.",
     "Repeat heating and weighing until the mass stays constant. Do a second sample.":
         "Erhitzen und Wiegen wiederholen, bis die Masse konstant bleibt. Eine zweite Probe bearbeiten.",
 
@@ -641,4 +628,66 @@ DE = {
         "Magnesium zugeben, warten, bis die Reaktion endet und das Gas abgekühlt ist, Volumen ablesen.",
     "Note room temperature and air pressure. Repeat twice.":
         "Raumtemperatur und Luftdruck notieren. Zweimal wiederholen.",
+
+    # different substances in one step ------------------------------------------------
+    "Water of crystallization in a salt hydrate": "Kristallwasser in einem Salzhydrat",
+    "Heat a salt hydrate, for example blue copper sulfate, until all water of crystallization has left, and weigh the loss. The ratio of water to anhydrous salt gives the number of water molecules per formula unit. A course can give different salts to different groups.":
+        "Ein Salzhydrat, zum Beispiel blaues Kupfersulfat, erhitzen, bis das gesamte Kristallwasser entwichen ist, und den Massenverlust bestimmen. Das Verhältnis von Wasser zu wasserfreiem Salz ergibt die Zahl der Wassermoleküle pro Formeleinheit. Ein Kurs kann verschiedenen Gruppen verschiedene Salze geben.",
+    "Molar mass of the anhydrous salt": "Molare Masse des wasserfreien Salzes",
+    "Overheated: the salt began to decompose and lost more than water.":
+        "Zu stark erhitzt: Das Salz begann sich zu zersetzen und verlor mehr als nur Wasser.",
+    "Add about 1 g of the salt hydrate and weigh again.": "Etwa 1 g des Salzhydrats zugeben und erneut wiegen.",
+    "Heat gently until no more water escapes (copper sulfate turns white), cool in the desiccator, weigh.":
+        "Vorsichtig erhitzen, bis kein Wasser mehr entweicht (Kupfersulfat wird weiß), im Exsikkator abkühlen lassen, wiegen.",
+    "Water of crystallization of four salts": "Kristallwasser von vier Salzen",
+    "Before adding the step, fix these:": "Bitte vor dem Hinzufügen korrigieren:",
+    "How do the groups share the work?": "Wie teilen sich die Gruppen die Arbeit?",
+    "Same substance for all groups": "Gleiche Substanz für alle Gruppen",
+    "Every group of this step measures the same thing; each is compared with the others. Link it to an earlier step to build a chain.":
+        "Alle Gruppen dieses Schritts messen dasselbe und werden miteinander verglichen. Mit einem früheren Schritt verknüpft entsteht eine Kette.",
+    "Different substances": "Verschiedene Substanzen",
+    "Groups get different substances or concentrations, each with its own expected result. Groups are compared by their deviation from that value, so all substances share one scale.":
+        "Die Gruppen erhalten verschiedene Substanzen oder Konzentrationen, jeweils mit eigenem Erwartungswert. Verglichen wird die Abweichung von diesem Wert, sodass alle Substanzen auf einer gemeinsamen Skala liegen.",
+    "For example “Water of crystallization of four salts”.": "Zum Beispiel „Kristallwasser von vier Salzen“.",
+    "Substances and their groups": "Substanzen und ihre Gruppen",
+    "One row per substance: its name, the result a careful group should get, the constants that differ, and the groups that work with it. Leave unused rows empty.":
+        "Ein Block pro Substanz: Name, das Ergebnis, das eine sorgfältige Gruppe erhalten sollte, die abweichenden Konstanten und die Gruppen, die damit arbeiten. Nicht benötigte Blöcke leer lassen.",
+    "The rows are filled with common substances for this experiment; change or empty them as you like.":
+        "Die Blöcke sind mit üblichen Substanzen für diesen Versuch vorausgefüllt; ändern oder leeren Sie sie nach Bedarf.",
+    "Substance {i}": "Substanz {i}",
+    "for example MgSO₄·7H₂O": "zum Beispiel MgSO₄·7H₂O",
+    "Groups with this substance": "Gruppen mit dieser Substanz",
+    "No earlier step can pass on a value, so all values are measured by the groups.":
+        "Kein früherer Schritt kann einen Wert weitergeben, daher messen die Gruppen alle Werte selbst.",
+    "Substance {i}: give it a name.": "Substanz {i}: Bitte einen Namen angeben.",
+    "{name}: enter the expected result as a number other than zero.":
+        "{name}: Das erwartete Ergebnis als Zahl ungleich null eintragen.",
+    "{name}: enter {constant} as a number.": "{name}: {constant} als Zahl eintragen.",
+    "{name}: choose at least one group.": "{name}: mindestens eine Gruppe wählen.",
+    "Group {code} has two substances: {a} and {b}.": "Gruppe {code} hat zwei Substanzen: {a} und {b}.",
+    "Give at least two substances, each with its groups. For one substance for everybody, choose “Same substance for all groups”.":
+        "Geben Sie mindestens zwei Substanzen mit ihren Gruppen an. Für eine Substanz für alle wählen Sie „Gleiche Substanz für alle Gruppen“.",
+    "Substance": "Substanz",
+    "Median so far": "Bisheriger Median",
+    "Deviation": "Abweichung",
+    "{n} substance": "{n} Substanz",
+    "{n} substances": "{n} Substanzen",
+    "Substances in this step": "Substanzen in diesem Schritt",
+    "Your group's substance decides the constants and the expected result used for your calculation.":
+        "Die Substanz Ihrer Gruppe bestimmt die Konstanten und den Erwartungswert für Ihre Berechnung.",
+    "Expected for {name}: {value}, so your result is {dev} from it.":
+        "Erwartet für {name}: {value}; Ihr Ergebnis weicht um {dev} davon ab.",
+    "Each dot is one group, shown as its deviation from the expected value of its substance, so all substances share one scale. The shaded zone is the class median ±3 robust standard deviations ({n} groups). Your group is the pink dot.":
+        "Jeder Punkt ist eine Gruppe, dargestellt als Abweichung vom Erwartungswert ihrer Substanz, sodass alle Substanzen auf einer Skala liegen. Der schattierte Bereich ist der Kursmedian ±3 robuste Standardabweichungen ({n} Gruppen). Ihre Gruppe ist der pinke Punkt.",
+    "Substances compared": "Substanzen im Vergleich",
+    "One row per substance. Each dot is one group, shown as its deviation from the expected value of its substance. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.":
+        "Eine Zeile pro Substanz. Jeder Punkt ist eine Gruppe, dargestellt als Abweichung vom Erwartungswert ihrer Substanz. Rote Punkte haben mindestens einen Hinweis. Schattierter Bereich: Kursmedian ±3 robuste Standardabweichungen.",
+    "Values are deviations from the expected value of each group's substance.":
+        "Die Werte sind Abweichungen vom Erwartungswert der jeweiligen Substanz.",
+    "Every group against the expected value of its substance": "Jede Gruppe im Vergleich zum Erwartungswert ihrer Substanz",
+    "Deviation from the expected value of the substance [%]": "Abweichung vom Erwartungswert der Substanz [%]",
+    "{symbol} = {value} is {dev} from the expected {expected} for {variant}. That is higher than the class, whose groups typically lie {median} from their expected value (robust z = {z}).":
+        "{symbol} = {value} weicht um {dev} vom Erwartungswert {expected} für {variant} ab. Das ist höher als im Kurs, dessen Gruppen typischerweise {median} von ihrem Erwartungswert abweichen (robuster z-Wert = {z}).",
+    "{symbol} = {value} is {dev} from the expected {expected} for {variant}. That is lower than the class, whose groups typically lie {median} from their expected value (robust z = {z}).":
+        "{symbol} = {value} weicht um {dev} vom Erwartungswert {expected} für {variant} ab. Das ist niedriger als im Kurs, dessen Gruppen typischerweise {median} von ihrem Erwartungswert abweichen (robuster z-Wert = {z}).",
 }

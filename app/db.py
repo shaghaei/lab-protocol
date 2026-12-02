@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS steps (
     experiment_id TEXT NOT NULL,
     title TEXT NOT NULL,
     groups TEXT NOT NULL,                    -- JSON list of group codes
-    links TEXT NOT NULL                      -- JSON {quantity key: source step id}
+    links TEXT NOT NULL,                     -- JSON {quantity key: source step id}
+    variants TEXT NOT NULL DEFAULT '[]'      -- JSON [{name, expected, constants, groups}]
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,7 +67,16 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn) -> None:
+    """Add columns introduced after a database was created."""
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(steps)")}
+    if "variants" not in columns:
+        conn.execute("ALTER TABLE steps ADD COLUMN variants TEXT NOT NULL DEFAULT '[]'")
+        conn.commit()
 
 
 # experiments ---------------------------------------------------------------
@@ -193,6 +203,7 @@ def _step(row) -> dict:
     d = dict(row)
     d["groups"] = json.loads(d["groups"])
     d["links"] = {k: int(v) for k, v in json.loads(d["links"]).items()}
+    d["variants"] = json.loads(d.get("variants") or "[]")
     return d
 
 
@@ -206,12 +217,16 @@ def get_step(conn, step_id: int) -> dict | None:
     return _step(row) if row else None
 
 
-def add_step(conn, code: str, experiment_id: str, title: str, groups: list, links: dict) -> int:
+def add_step(conn, code: str, experiment_id: str, title: str, groups: list, links: dict,
+             variants: list | None = None) -> int:
+    """A course step. With `variants`, groups work with different substances; `groups` is
+    then the union of the variants' groups."""
     pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM steps WHERE course_code=?",
                        (code,)).fetchone()[0]
-    cur = conn.execute("INSERT INTO steps (course_code, position, experiment_id, title, groups, links) "
-                       "VALUES (?, ?, ?, ?, ?, ?)",
-                       (code, pos, experiment_id, title, json.dumps(groups), json.dumps(links)))
+    cur = conn.execute("INSERT INTO steps (course_code, position, experiment_id, title, groups, links, "
+                       "variants) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (code, pos, experiment_id, title, json.dumps(groups), json.dumps(links),
+                        json.dumps(variants or [])))
     conn.commit()
     return cur.lastrowid
 

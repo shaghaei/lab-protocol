@@ -63,6 +63,16 @@ entry so the group can enter it again.
 
 Demo course: code `demo-acid-base`, class password `demo-class`, teacher password `demo-teacher`.
 
+## Different substances in one step
+
+In a course step the teacher can give groups different substances, each with its own expected result and
+constants, for example the water of crystallization of CuSO₄·5H₂O, MgSO₄·7H₂O, BaCl₂·2H₂O and
+CaSO₄·2H₂O with three groups each. Results of different substances cannot be compared directly, so each
+group is placed by its deviation from its substance's expected value, in percent. On that common scale a
+group is compared with the whole class, and the teacher sees at once which substance was harder: in the
+demo course, magnesium sulfate comes out about 10 % low because two groups did not heat to constant mass,
+and both are flagged with that cause.
+
 ## German and English
 
 The DE | EN switch at the top changes the whole interface: menus, the five built-in experiments
@@ -83,7 +93,7 @@ Open http://localhost:8000. On first start the app loads a synthetic class of 30
 each built-in experiment and the demo course. Delete `data/lab_v3.db` to start fresh. Python 3.11 or newer.
 
 ```bash
-pytest                     # 67 tests: formulas, calculation, analysis, pages, builder, courses, languages
+pytest                     # 75 tests: formulas, calculation, analysis, pages, builder, courses, substances, languages
 python scripts/evaluate.py # checks against the ground truth of the synthetic classes
 ```
 
@@ -121,6 +131,7 @@ app/
   builder.py       builder form <-> experiment definition
   auth.py          password hashing and the signed session cookie
   chain.py         values passed from one course step to the next
+  variants.py      different substances in one step: constants, expected value, percent scale
   demo_course.py   the ready-made demo course
   calc.py          validation and calculation
   analysis.py      class statistics, findings, likely causes
@@ -139,6 +150,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 ## Roadmap
 
 - [x] German and English interface
+- [x] Different substances per group, compared on a common percent scale
 - [ ] Photo of the handwritten table, read by AI and confirmed by the student
 - [ ] AI explanation of findings, grounded in the rule results and labelled as AI
 - [ ] Teacher password before custom experiments can be created or deleted

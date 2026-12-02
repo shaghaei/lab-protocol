@@ -6,9 +6,25 @@
 {% set base = scope.base if scope else '/e/' ~ exp.id %}
 <div class="actions"><a class="button quiet" href="{{ base }}/export.csv">{{ _("Download CSV") }}</a></div>
 
+{% if mixed and summary %}
+<h2>{{ _("Substances compared") }}</h2>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>{{ _("Substance") }}</th><th class="n">{{ _("Groups") }}</th><th class="n">{{ _("Expected") }}</th><th class="n">{{ _("Median") }}</th><th class="n">{{ _("Deviation") }}</th><th class="n">{{ _("With findings") }}</th></tr></thead>
+  <tbody>
+  {% for v in summary %}
+  <tr><td><strong>{{ v.variant.name }}</strong></td><td class="n">{{ v.n }} / {{ v.variant.groups|length }}</td><td class="n">{{ fmt(v.exp, v.exp.expected) }}</td>
+    <td class="n">{% if v.median is not none %}{{ fmt(v.exp, v.median) }}{% else %}–{% endif %}</td>
+    <td class="n">{% if v.rel is not none %}{{ pct(v.rel) }}{% else %}–{% endif %}</td><td class="n">{{ v.flagged }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
 {% if chart %}
 <figure>{{ chart|safe }}
-  <figcaption>{{ _("Each dot is one group. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.") }}</figcaption>
+  <figcaption>{% if mixed %}{{ _("One row per substance. Each dot is one group, shown as its deviation from the expected value of its substance. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.") }}{% else %}{{ _("Each dot is one group. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.") }}{% endif %}</figcaption>
 </figure>
 {% elif not subs %}
 <p class="notice">{{ _("No results yet.") }} <a href="{{ base }}/new">{{ _("Enter the first values") }}</a>.</p>
@@ -17,13 +33,15 @@
 {% if subs %}
 <div class="table-wrap">
 <table class="data">
-  <thead><tr><th>{{ _("Group") }}</th><th class="n">{{ _("Station") }}</th><th class="n">{{ exp.result_symbol }}{% if exp.result_unit %} [{{ exp.result_unit }}]{% endif %}</th><th class="n">RSD [%]</th><th class="n">{{ _("Robust z") }}</th><th>{{ _("Findings") }}</th>{% if scope and scope.teacher %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>{{ _("Group") }}</th>{% if mixed %}<th>{{ _("Substance") }}</th>{% endif %}<th class="n">{{ _("Station") }}</th><th class="n">{{ exp.result_symbol }}{% if exp.result_unit %} [{{ exp.result_unit }}]{% endif %}</th>{% if mixed %}<th class="n">{{ _("Deviation") }}</th>{% endif %}<th class="n">RSD [%]</th><th class="n">{{ _("Robust z") }}</th><th>{{ _("Findings") }}</th>{% if scope and scope.teacher %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for s in subs %}
   <tr>
     <td><a href="/s/{{ s.id }}">{{ s.group_code }}</a></td>
+    {% if mixed %}<td>{{ s.variant.name if s.variant else '–' }}</td>{% endif %}
     <td class="n">{{ s.station }}</td>
     <td class="n">{{ s.result.mean|fmt(exp.result_decimals) }}</td>
+    {% if mixed %}<td class="n">{{ pct(s.rel) }}</td>{% endif %}
     <td class="n">{% if s.result.rsd_percent is not none %}{{ s.result.rsd_percent|fmt(2) }}{% endif %}</td>
     <td class="n">{% if s.z is not none %}{{ s.z|fmt(1, True) }}{% endif %}</td>
     <td>{% for f in s.findings %}{% set lab = KIND_LABELS[f.kind] %}<span class="badge {{ lab[1] }}">{{ _(lab[0]) }}</span> {% endfor %}</td>

@@ -17,6 +17,8 @@ def step_result(conn, step: dict) -> tuple:
     subs = db.list_submissions(conn, step["experiment_id"], step["id"])
     if not subs or exp is None:
         return None, 0
+    if step.get("variants"):        # different substances: no single result to pass on
+        return None, len(subs)
     return median(evaluate_group(s["runs"], exp).mean for s in subs), len(subs)
 
 

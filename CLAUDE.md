@@ -6,9 +6,10 @@ Students enter measurements in a validated digital form; the app calculates the 
 compares it with all groups and flags likely errors. Portfolio project with a focus on
 digital transformation and documentation.
 
-## Scope (v0.5)
+## Scope (v0.6)
 - Five built-in experiments (app/experiments.py) plus a builder for custom experiments.
 - Courses with teacher and class passwords; long experiments as chained steps (app/chain.py).
+- A step can give groups different substances (app/variants.py); comparison on percent deviation.
 - Synthetic data only. No real student data, no names, no logins.
 - Feedback only: the app never grades and never decides a Testat.
 - No AI/LLM calls yet; likely causes come from a rule-based catalog.

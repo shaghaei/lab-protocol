@@ -21,7 +21,7 @@ def nice_step(span: float) -> float:
 
 
 def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: str,
-                decimals: int, axis_label: str) -> str:
+                decimals: int, axis_label: str, unit: str = "", max_window: float | None = None) -> str:
     """rows: [(row_label, [(point_label, value, highlight, flagged)], row_flagged)]
 
     One horizontal strip per row, the class median as a dashed line and the zone
@@ -29,6 +29,10 @@ def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: 
     the window are drawn as arrows at the edge so they do not squeeze the scale.
     """
     window = max(8 * spread, 0.02 * abs(median))
+    if max_window:      # show every point up to this distance from the median
+        far = max((abs(p[1] - median) for _, pts, _ in rows for p in pts), default=0)
+        window = max(window, min(far * 1.08, max_window))
+    suffix = f" {unit}" if unit else ""
     values = [p[1] for _, pts, _ in rows for p in pts] + list(band)
     lo = max(min(values), median - window)
     hi = min(max(values), median + window)
@@ -57,7 +61,7 @@ def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: 
     anchor = "end" if x(median) > LEFT + plot_w * 0.7 else "start"
     dx = -6 if anchor == "end" else 6
     out.append(f'<text class="note" x="{x(median) + dx:.1f}" y="{TOP - 12}" text-anchor="{anchor}">'
-               f'{escape(_("class median {value}", value=num(median, decimals)))}</text>')
+               f'{escape(_("class median {value}", value=num(median, decimals) + suffix))}</text>')
 
     for r, (row_label, points, row_flagged) in enumerate(rows):
         cy = TOP + ROW_H * r + ROW_H / 2
@@ -70,7 +74,7 @@ def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: 
         for i, (label, value, highlight, flagged) in enumerate(points):
             y = cy + ((i * 7) % 5 - 2) * 6
             kind = "me" if highlight else "out" if flagged else "dot"
-            tip = f"<title>{escape(label)}: {num(value, decimals)}</title>"
+            tip = f"<title>{escape(label)}: {num(value, decimals)}{suffix}</title>"
             if value > hi or value < lo:
                 edge, d = (x(hi), 1) if value > hi else (x(lo), -1)
                 out.append(f'<path class="{kind}" d="M{edge + 8 * d:.1f} {y:.1f}l{-10 * d} -6v12z">{tip}</path>')
