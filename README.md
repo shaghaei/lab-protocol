@@ -1,24 +1,28 @@
 # Lab Protocol
 
 Lab protocols, checked at the bench. A web app that digitises the paper protocol of basic chemistry
-practicals (Grundpraktikum): students enter their measurements in a validated form, the app calculates
-the result, compares it with every group in the course and points to likely errors before the group
-leaves the lab. Teachers create password-protected courses in which long experiments run as a chain
-of steps, and they can add their own experiments in a builder, without writing code.
+practicals (Grundpraktikum). The teacher sets up a password-protected course, splits the class into
+groups and decides how they share the work: all groups on the same task, a long experiment as a chain of
+steps, or a different substance for each group. Students enter their measurements in a validated form;
+the app calculates the result, compares it with the whole class and points to likely errors before the
+group leaves the lab. In German or English.
 
 > Portfolio project · digital transformation and documentation · German and English · synthetic demo data only
 
-
-
-https://github.com/user-attachments/assets/ef368ff4-7264-4407-ab1e-3002ff7a7f92
-
-
+https://github.com/user-attachments/assets/25a562ac-522f-40e9-90e7-fbf8cd8d7ce0
 
 ## The problem
 
 On paper, errors in calculation or units surface only when the written report is corrected, about a
 week after the measurement. The assistant's signature (Testat) confirms that a group measured, not
 that the values are right, and the data of a whole course is lost at the end of the semester.
+
+The teacher has no overview during the lab: whether a faulty balance at one bench, or a salt that is
+hard to dehydrate, pushes several groups off in the same direction only shows up, if at all, when the
+reports are marked one by one. When groups work with different substances, their results cannot be laid
+side by side at all, and in long experiments later groups wait for values that earlier groups pass on by
+hand. Many students in German practicals are international, while the forms are in German only.
+
 The as-is / to-be analysis is in [docs/process.md](docs/process.md).
 
 ## What the app does
@@ -33,7 +37,10 @@ The as-is / to-be analysis is in [docs/process.md](docs/process.md).
 | Equipment | Faulty devices go unnoticed | Station view flags stations whose groups deviate together |
 | New experiments | New paper form | Builder: quantities, units, formula, checks and causes |
 | Long experiments | Results passed on by hand between groups | Chained steps: a step takes the class result of an earlier step |
-| Archive | Lost after the semester | CSV export per experiment |
+| Different substances | Results not comparable across groups | Each group against its substance's expected value, on one percent scale |
+| Overview for the teacher | After marking all reports | Class, substance and station views as soon as groups submit |
+| Language | German forms only | German and English, switchable on every page |
+| Archive | Lost after the semester | CSV export per experiment and course step |
 
 ## Experiments
 
@@ -42,7 +49,7 @@ The as-is / to-be analysis is in [docs/process.md](docs/process.md).
 | Titer of 0.1 mol/L sodium hydroxide | Titration | factor f | 3 |
 | Acetic acid in vinegar | Titration | β in g/L | 3 |
 | Calibration of a 10 mL volumetric pipette | Calibration | V in mL | 5 |
-| Water of crystallization in copper sulfate | Gravimetry | x in mol/mol | 2 |
+| Water of crystallization in a salt hydrate (four salt presets) | Gravimetry | x in mol/mol | 2 |
 | Molar volume of hydrogen | Gas laws | Vm in L/mol | 3 |
 
 Definitions, error catalogs and sources: [docs/experiments.md](docs/experiments.md).
