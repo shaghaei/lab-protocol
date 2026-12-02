@@ -8,10 +8,12 @@ from statistics import mean, stdev
 
 from .experiments import Experiment
 from .formula import FormulaError, evaluate
+from .i18n import _, g, in_sentence, num
 
 
 def lc(label: str) -> str:
-    return label[:1].lower() + label[1:] if len(label) > 1 and label[1].islower() else label
+    """The translated label, ready to use inside a sentence."""
+    return in_sentence(_(label))
 
 
 @dataclass
@@ -30,7 +32,7 @@ class GroupResult:
 
 
 def _fmt(value: float, decimals: int) -> str:
-    return f"{value:.{decimals}f}"
+    return num(value, decimals)
 
 
 def run_result(values: dict, exp: Experiment, tree=None) -> float:
@@ -43,32 +45,35 @@ def run_result(values: dict, exp: Experiment, tree=None) -> float:
 def validate_run(values: dict, exp: Experiment, index: int) -> tuple[list, list]:
     """Return (errors, warnings) for one run. Errors block saving."""
     errors, warnings = [], []
-    label = f"Run {index}"
+    label = _("Run {i}", i=index)
     for q in exp.quantities:
         v = values.get(q.key)
         unit = f" {q.unit}" if q.unit else ""
         if v is None:
-            errors.append(f"{label}: enter a number for {lc(q.label)}.")
+            errors.append(_("{run}: enter a number for {label}.", run=label, label=lc(q.label)))
             continue
         if q.min_value <= v <= q.max_value:
             continue
         if q.min_value <= v / 1000 <= q.max_value:
-            errors.append(f"{label}: {lc(q.label)} {v:g}{unit} is too large. Was it entered in "
-                          f"the thousandth unit (for example mg instead of g)?")
+            errors.append(_("{run}: {label} {value}{unit} is too large. Was it entered in the "
+                            "thousandth unit (for example mg instead of g)?",
+                            run=label, label=lc(q.label), value=g(v), unit=unit))
         elif q.min_value <= v * 1000 <= q.max_value:
-            errors.append(f"{label}: {lc(q.label)} {v:g}{unit} is too small. Was it entered in "
-                          f"the larger unit (for example L instead of mL)?")
+            errors.append(_("{run}: {label} {value}{unit} is too small. Was it entered in the "
+                            "larger unit (for example L instead of mL)?",
+                            run=label, label=lc(q.label), value=g(v), unit=unit))
         else:
-            errors.append(f"{label}: {lc(q.label)} must be between "
-                          f"{q.min_value:g} and {q.max_value:g}{unit}.")
+            errors.append(_("{run}: {label} must be between {lo} and {hi}{unit}.",
+                            run=label, label=lc(q.label), lo=g(q.min_value), hi=g(q.max_value),
+                            unit=unit))
     if errors:
         return errors, warnings
 
     for a, b in exp.constraints:
         if values[a] <= values[b]:
             qa, qb = exp.quantity(a), exp.quantity(b)
-            errors.append(f"{label}: {lc(qa.label)} must be larger than {lc(qb.label)}. "
-                          "Were the two values swapped?")
+            errors.append(_("{run}: {a} must be larger than {b}. Were the two values swapped?",
+                            run=label, a=lc(qa.label), b=lc(qb.label)))
     if errors:
         return errors, warnings
 
@@ -80,8 +85,9 @@ def validate_run(values: dict, exp: Experiment, index: int) -> tuple[list, list]
     wide = 3 * exp.tolerance_percent / 100 * abs(exp.expected)
     if abs(r - exp.expected) > wide:
         unit = f" {exp.result_unit}" if exp.result_unit else ""
-        warnings.append(f"{label}: {exp.result_symbol} = {_fmt(r, exp.result_decimals)}{unit} is far "
-                        f"from the expected {exp.expected:g}{unit}. Check the values once more.")
+        warnings.append(_("{run}: {symbol} = {value}{unit} is far from the expected {expected}{unit}. "
+                          "Check the values once more.", run=label, symbol=exp.result_symbol,
+                          value=_fmt(r, exp.result_decimals), unit=unit, expected=g(exp.expected)))
     return errors, warnings
 
 

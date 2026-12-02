@@ -75,3 +75,15 @@
   step's class median is filled in and stored with each run.
 - **Consequences:** one outlying group cannot spoil the chain, and results stay reproducible. A later
   correction in the earlier step does not change runs that were already submitted.
+
+## ADR-012: English text as translation key, no gettext toolchain
+- **Context:** students in a German Grundpraktikum need a German interface; the portfolio audience reads
+  English. Every page, finding and built-in experiment must exist in both languages.
+- **Decision:** `_("English text")` looks the text up in one Python dictionary of German translations
+  (`app/i18n_de.py`); values go in named placeholders. The language comes from a cookie set by the DE | EN
+  switch, otherwise from the browser's Accept-Language, and is held in a context variable for the request.
+  Numbers are formatted per language (decimal comma in German).
+- **Consequences:** no compile step and no extra dependency; a test fails when a text has no German
+  translation or a placeholder is lost. Custom experiments from the builder are not translated; they keep
+  the language they were written in.
+

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,20 +13,25 @@
         <svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true"><path d="M8 1h6M9 1v9L2 24a2 2 0 0 0 1.8 3h14.4A2 2 0 0 0 20 24L13 10V1" fill="none" stroke="#1a2b4c" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19h12l2.2 4.6A1 1 0 0 1 18.3 25H3.7a1 1 0 0 1-.9-1.4z" fill="#c2185b" fill-opacity=".85"/></svg>
         Lab Protocol
       </a>
-      <nav aria-label="Main">
-        <a href="/" {% if nav == 'catalog' %}aria-current="page"{% endif %}>Experiments</a>
-        <a href="/courses" {% if nav == 'courses' %}aria-current="page"{% endif %}>Courses</a>
-        <a class="create" href="/experiments/new" {% if nav == 'builder' %}aria-current="page"{% endif %}>Create experiment</a>
-        <a href="/about" {% if nav == 'about' %}aria-current="page"{% endif %}>About</a>
+      <nav aria-label="{{ _("Main") }}">
+        <a href="/" {% if nav == 'catalog' %}aria-current="page"{% endif %}>{{ _("Experiments") }}</a>
+        <a href="/courses" {% if nav == 'courses' %}aria-current="page"{% endif %}>{{ _("Courses") }}</a>
+        <a class="create" href="/experiments/new" {% if nav == 'builder' %}aria-current="page"{% endif %}>{{ _("Create experiment") }}</a>
+        <a href="/about" {% if nav == 'about' %}aria-current="page"{% endif %}>{{ _("About") }}</a>
       </nav>
+      {% set here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+      <div class="lang-switch" role="group" aria-label="{{ _("Language") }}">
+        <a href="/lang/de?next={{ here|urlencode }}" lang="de" hreflang="de" title="Deutsch" {% if lang() == 'de' %}aria-current="true"{% endif %}>DE</a>
+        <a href="/lang/en?next={{ here|urlencode }}" lang="en" hreflang="en" title="English" {% if lang() == 'en' %}aria-current="true"{% endif %}>EN</a>
+      </div>
     </div>
   </header>
   <main class="{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
   <footer>
-    <p>Software demo with synthetic data. Not an official lab instruction: carry out experiments only under supervision and follow the safety data sheets.</p>
-    <p>The app gives feedback and never grades. <a href="/about">How it works and privacy</a></p>
+    <p>{{ _("Software demo with synthetic data. Not an official lab instruction: carry out experiments only under supervision and follow the safety data sheets.") }}</p>
+    <p>{{ _("The app gives feedback and never grades.") }} <a href="/about">{{ _("How it works and privacy") }}</a></p>
   </footer>
 </body>
 </html>

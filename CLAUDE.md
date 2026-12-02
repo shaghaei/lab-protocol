@@ -6,12 +6,14 @@ Students enter measurements in a validated digital form; the app calculates the 
 compares it with all groups and flags likely errors. Portfolio project with a focus on
 digital transformation and documentation.
 
-## Scope (v0.4)
+## Scope (v0.5)
 - Five built-in experiments (app/experiments.py) plus a builder for custom experiments.
 - Courses with teacher and class passwords; long experiments as chained steps (app/chain.py).
 - Synthetic data only. No real student data, no names, no logins.
 - Feedback only: the app never grades and never decides a Testat.
 - No AI/LLM calls yet; likely causes come from a rule-based catalog.
+- German and English: every user-facing text goes through `_()` (app/i18n.py) and gets a German entry in
+  app/i18n_de.py; `python -m scripts.i18n_keys` lists missing ones.
 
 ## Stack
 - Python 3.11+, FastAPI, Jinja2 templates, SQLite via the standard `sqlite3` module.
@@ -38,3 +40,4 @@ digital transformation and documentation.
 - Every change to calculation or analysis comes with a test.
 - Text in the app and docs is our own wording; sources are linked, never copied.
 - Run `pytest` before every commit.
+- Format numbers shown to users with `i18n.num` / `i18n.g` (decimal comma in German).

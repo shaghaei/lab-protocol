@@ -6,7 +6,7 @@ the result, compares it with every group in the course and points to likely erro
 leaves the lab. Teachers create password-protected courses in which long experiments run as a chain
 of steps, and they can add their own experiments in a builder, without writing code.
 
-> Portfolio project · digital transformation and documentation · synthetic demo data only
+> Portfolio project · digital transformation and documentation · German and English · synthetic demo data only
 
 https://github.com/user-attachments/assets/25a562ac-522f-40e9-90e7-fbf8cd8d7ce0
 
@@ -63,6 +63,14 @@ entry so the group can enter it again.
 
 Demo course: code `demo-acid-base`, class password `demo-class`, teacher password `demo-teacher`.
 
+## German and English
+
+The DE | EN switch at the top changes the whole interface: menus, the five built-in experiments
+(procedure, quantities, likely causes), entry checks, findings and charts. German pages use the decimal
+comma (f = 0,9869) and German lab terms (Titerbestimmung, Bürette, Exsikkator, Kristallwasser). The choice
+is kept in a cookie; without it, the browser's language decides. Experiments created in the builder are
+shown in the language they were written in.
+
 ## Run it
 
 ```bash
@@ -75,7 +83,7 @@ Open http://localhost:8000. On first start the app loads a synthetic class of 30
 each built-in experiment and the demo course. Delete `data/lab_v3.db` to start fresh. Python 3.11 or newer.
 
 ```bash
-pytest                     # 56 tests: formulas, calculation, analysis, pages, builder, courses
+pytest                     # 67 tests: formulas, calculation, analysis, pages, builder, courses, languages
 python scripts/evaluate.py # checks against the ground truth of the synthetic classes
 ```
 
@@ -98,7 +106,8 @@ do not show how they perform on real protocols. Next step: validation with anony
 
 - **Stack:** Python, FastAPI, Jinja2 templates, SQLite. Charts are server-rendered SVG.
 - **Privacy by design:** group codes instead of names, no tracking; fonts (IBM Plex, OFL) are served by
-  the app itself. The only cookie is a signed session cookie for course access.
+  the app itself. Two technically necessary cookies: the chosen language and a signed session cookie
+  for course access.
 - **Security:** passwords stored as salted PBKDF2 hashes; the session cookie is signed with HMAC; both
   use only the Python standard library.
 - **Explainable checks:** median and MAD for the class reference, a station test, and a typo check that
@@ -118,9 +127,10 @@ app/
   charts.py        SVG strip charts
   synthetic.py     seeded synthetic classes with ground-truth labels
   db.py            SQLite: custom experiments, courses, steps, submissions (locked on submit)
+  i18n.py          language switch, number format; i18n_de.py holds the German texts
   main.py          routes
 docs/              process analysis, experiments, decisions
-scripts/           evaluation
+scripts/           evaluation; i18n_keys.py lists texts without a German translation
 tests/             pytest suite
 ```
 
@@ -128,6 +138,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Roadmap
 
+- [x] German and English interface
 - [ ] Photo of the handwritten table, read by AI and confirmed by the student
 - [ ] AI explanation of findings, grounded in the rule results and labelled as AI
 - [ ] Teacher password before custom experiments can be created or deleted

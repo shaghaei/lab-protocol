@@ -17,11 +17,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, builder, chain, db
+from . import auth, builder, chain, db, i18n
 from .analysis import Z_LIMIT, assess_group, class_stats, fmt, robust_z, station_deviations
 from .calc import evaluate_group, validate_run
 from .charts import strip_chart
 from .experiments import CATEGORIES, TEMPLATES, UNITS
+from .i18n import _, _n
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=BASE / "templates")
@@ -46,9 +47,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Lab Protocol", lifespan=lifespan)
+app.add_middleware(i18n.LanguageMiddleware)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
-templates.env.globals.update(KIND_LABELS=KIND_LABELS, CATEGORIES=CATEGORIES, UNITS=UNITS)
-templates.env.filters["fmt"] = lambda v, d: f"{v:.{d}f}"
+templates.env.globals.update(KIND_LABELS=KIND_LABELS, CATEGORIES=CATEGORIES, UNITS=UNITS,
+                             _=_, _n=_n, lang=i18n.lang, LANGS=i18n.LANGS)
+templates.env.filters["fmt"] = i18n.num
+templates.env.filters["g"] = i18n.g
 
 
 def conn_of(request: Request):
@@ -58,7 +62,7 @@ def conn_of(request: Request):
 def experiment_or_404(request: Request, eid: str):
     exp = db.get_experiment(conn_of(request), eid)
     if exp is None:
-        raise HTTPException(404, "This experiment does not exist.")
+        raise HTTPException(404, _("This experiment does not exist."))
     return exp
 
 
@@ -108,7 +112,7 @@ def chart(exp, stats, rows, caption):
     band = (stats.median - Z_LIMIT * stats.spread, stats.median + Z_LIMIT * stats.spread)
     unit = f" [{exp.result_unit}]" if exp.result_unit else ""
     return strip_chart(rows, stats.median, band, stats.spread, caption, exp.result_decimals,
-                       f"{exp.result_label}, {exp.result_symbol}{unit}")
+                       f"{_(exp.result_label)}, {exp.result_symbol}{unit}")
 
 
 def entry_context(conn, sc: Scope) -> dict:
@@ -133,30 +137,34 @@ async def handle_entry(request: Request, sc: Scope):
     code = values.get("group_code", "").strip().upper()
     if sc.step:
         if code not in sc.step["groups"]:
-            errors.append("Choose your group from the list.")
+            errors.append(_("Choose your group from the list."))
         elif code not in ctx["open_groups"]:
-            errors.append(f"Group {code} has already submitted for this step. Submitted values are "
-                          "locked; ask the teacher if a value must be corrected.")
+            errors.append(_("Group {code} has already submitted for this step. Submitted values are "
+                            "locked; ask the teacher if a value must be corrected.", code=code))
     elif not GROUP_CODE.match(code):
-        errors.append("Group code: use 2 to 12 letters, digits or hyphens, for example G31. No names.")
+        errors.append(_("Group code: use 2 to 12 letters, digits or hyphens, for example G31. "
+                        "No names."))
     elif db.group_exists(conn, exp.id, code):
-        errors.append(f"Group {code} has already submitted for this experiment. Submitted values "
-                      "are locked; ask the assistant if a value must be corrected.")
+        errors.append(_("Group {code} has already submitted for this experiment. Submitted values "
+                        "are locked; ask the assistant if a value must be corrected.", code=code))
     st = builder.num(values.get("station"))
     if st is None or int(st) not in exp.station_numbers:
-        errors.append("Choose your lab station.")
+        errors.append(_("Choose your lab station."))
 
+    waiting = False
     for key, link in ctx["linked"].items():
         if link["value"] is None:
-            errors.append(f"{exp.quantity(key).label} comes from step {link['source']['position']}, "
-                          "which has no results yet. Wait until a group of that step has submitted.")
+            waiting = True
+            errors.append(_("{label} comes from step {position}, which has no results yet. Wait "
+                            "until a group of that step has submitted.",
+                            label=_(exp.quantity(key).label), position=link["source"]["position"]))
     runs = []
     for i in range(1, exp.runs + 1):
         run = {q.key: builder.num(values.get(f"{q.key}_{i}")) for q in exp.quantities}
         for key, link in ctx["linked"].items():
             if link["value"] is not None:
                 run[key] = round(link["value"], exp.quantity(key).decimals)
-        if not any("comes from step" in e for e in errors):
+        if not waiting:
             errors.extend(validate_run(run, exp, i)[0])
         runs.append(run)
     if errors:
@@ -170,7 +178,7 @@ def render_class(request, sc: Scope):
     svg = None
     if cv["stats"]:
         pts = [(s["group_code"], s["result"].mean, False, bool(s["findings"])) for s in cv["subs"]]
-        svg = chart(sc.exp, cv["stats"], [("All groups", pts, False)], "Result of every group")
+        svg = chart(sc.exp, cv["stats"], [(_("All groups"), pts, False)], _("Result of every group"))
     subs = sorted(cv["subs"], key=lambda s: (not s["findings"], s["group_code"]))
     return page(request, "class.html", exp=sc.exp, scope=sc, tab="class", subs=subs,
                 stats=cv["stats"], chart=svg, fmt=fmt)
@@ -185,9 +193,9 @@ def render_stations(request, sc: Scope):
             pts = [(s["group_code"], s["result"].mean, False, bool(s["findings"]))
                    for s in cv["subs"] if s["station"] == station]
             info = cv["stations"].get(station)
-            chart_rows.append((f"Station {station}", pts, bool(info and info[2])))
+            chart_rows.append((_("Station {n}", n=station), pts, bool(info and info[2])))
             rows.append({"station": station, "n": len(pts), "info": info})
-        svg = chart(sc.exp, cv["stats"], chart_rows, "Results by lab station")
+        svg = chart(sc.exp, cv["stats"], chart_rows, _("Results by lab station"))
     return page(request, "stations.html", exp=sc.exp, scope=sc, tab="stations", rows=rows,
                 stats=cv["stats"], chart=svg, fmt=fmt)
 
@@ -270,7 +278,7 @@ def result(request: Request, sid: int):
     conn = conn_of(request)
     sub = db.get_submission(conn, sid)
     if sub is None:
-        raise HTTPException(404, "This submission does not exist.")
+        raise HTTPException(404, _("This submission does not exist."))
     if sub["step_id"]:
         step = db.get_step(conn, sub["step_id"])
         sc = course_scope(request, step["course_code"], step["id"])
@@ -287,9 +295,9 @@ def result(request: Request, sid: int):
         pts = [(s["group_code"], s["result"].mean, s["id"] == sid, bool(s["findings"])) for s in cv["subs"]]
         st_pts = [p for p, s in zip(pts, cv["subs"]) if s["station"] == me["station"]]
         st_flag = cv["stations"].get(me["station"], (0, 0, False))[2]
-        svg = chart(exp, cv["stats"], [("All groups", pts, False),
-                                       (f"Station {me['station']}", st_pts, st_flag)],
-                    f"Result of group {me['group_code']} against the class")
+        svg = chart(exp, cv["stats"], [(_("All groups"), pts, False),
+                                       (_("Station {n}", n=me["station"]), st_pts, st_flag)],
+                    _("Result of group {code} against the class", code=me["group_code"]))
         med = cv["stats"].median
         mine = abs(me["result"].mean - med)
         others = [s for s in cv["subs"] if s["id"] != sid]
@@ -312,7 +320,7 @@ def builder_form(request: Request, template: str = "", source: str = ""):
     if template in TEMPLATES:
         base = TEMPLATES[template][1]
     elif source:
-        base, prefix = db.get_experiment(conn_of(request), source), "Copy of "
+        base, prefix = db.get_experiment(conn_of(request), source), _("Copy of ")
     form = builder.to_form(base, prefix)
     if template in TEMPLATES:
         form["title"] = ""
@@ -339,9 +347,9 @@ def delete(request: Request, eid: str):
     exp = experiment_or_404(request, eid)
     conn = conn_of(request)
     if exp.builtin:
-        raise HTTPException(400, "Built-in experiments cannot be deleted.")
+        raise HTTPException(400, _("Built-in experiments cannot be deleted."))
     if conn.execute("SELECT 1 FROM steps WHERE experiment_id=?", (eid,)).fetchone():
-        raise HTTPException(400, "This experiment is used in a course step. Remove the step first.")
+        raise HTTPException(400, _("This experiment is used in a course step. Remove the step first."))
     db.delete_experiment(conn, eid)
     return RedirectResponse("/", status_code=303)
 
@@ -351,12 +359,23 @@ def about(request: Request):
     return page(request, "about.html", nav="about")
 
 
+@app.get("/lang/{code}")
+def switch_language(code: str, next: str = "/"):
+    """Remember the chosen language in a cookie and go back to the page."""
+    if code not in i18n.LANGS:
+        raise HTTPException(404)
+    target = next if next.startswith("/") and not next.startswith("//") else "/"
+    resp = RedirectResponse(target, status_code=303)
+    resp.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+    return resp
+
+
 # courses -----------------------------------------------------------------------
 
 def course_or_404(request, code: str) -> dict:
     course = db.get_course(conn_of(request), code)
     if course is None:
-        raise HTTPException(404, "No course with this code.")
+        raise HTTPException(404, _("No course with this code."))
     return course
 
 
@@ -368,7 +387,7 @@ def course_scope(request, code: str, step_id: int, need: str = "class"):
         return RedirectResponse(f"/c/{code}", status_code=303)
     step = db.get_step(conn_of(request), step_id)
     if step is None or step["course_code"] != code:
-        raise HTTPException(404, "This step does not exist in the course.")
+        raise HTTPException(404, _("This step does not exist in the course."))
     exp = experiment_or_404(request, step["experiment_id"])
     return Scope(exp=exp, base=f"/c/{code}/s/{step_id}", step_id=step_id, course=course, step=step,
                  role=role)
@@ -411,15 +430,15 @@ def course_create(request: Request, name: str = Form(""), n_groups: str = Form("
     problems = []
     groups, st = builder.num(n_groups), builder.num(stations)
     if not name.strip():
-        problems.append("Give the course a name.")
+        problems.append(_("Give the course a name."))
     if groups is None or not 2 <= groups <= 40:
-        problems.append("Number of groups: between 2 and 40.")
+        problems.append(_("Number of groups: between 2 and 40."))
     if st is None or not 1 <= st <= 20:
-        problems.append("Number of lab stations: between 1 and 20.")
+        problems.append(_("Number of lab stations: between 1 and 20."))
     if len(teacher_password) < auth.MIN_PASSWORD or len(class_password) < auth.MIN_PASSWORD:
-        problems.append(f"Both passwords need at least {auth.MIN_PASSWORD} characters.")
+        problems.append(_("Both passwords need at least {n} characters.", n=auth.MIN_PASSWORD))
     elif teacher_password == class_password:
-        problems.append("The teacher password must differ from the class password.")
+        problems.append(_("The teacher password must differ from the class password."))
     if problems:
         return page(request, "course_new.html", nav="courses", form=form, problems=problems, status=400)
     conn = conn_of(request)
@@ -446,7 +465,8 @@ def course_home(request: Request, code: str, error: str = ""):
         for key, src in st["links"].items():
             source = db.get_step(conn, src)
             if source:
-                links.append({"label": exp.quantity(key).label, "key": key, "position": source["position"]})
+                links.append({"label": _(exp.quantity(key).label), "key": key,
+                              "position": source["position"]})
         done = {s["group_code"] for s in db.list_submissions(conn, st["experiment_id"], st["id"])}
         steps.append({**st, "exp": exp, "value": value, "n": n, "links": links, "done": done,
                       "category_class": exp.category.lower().replace(" ", "-")})
@@ -505,7 +525,7 @@ async def step_create(request: Request, code: str):
         src = form.get(f"link_{q.key}", "")
         if src and src.isdigit() and int(src) in steps:
             links[q.key] = int(src)
-    problems = [] if groups else ["Choose at least one group for this step."]
+    problems = [] if groups else [_("Choose at least one group for this step.")]
     if problems:
         return page(request, "step_new.html", nav="courses", course=course, chosen=exp,
                     experiments=db.list_experiments(conn), steps=list(steps.values()),
@@ -523,7 +543,7 @@ def step_delete(request: Request, code: str, step_id: int):
         return sc
     conn = conn_of(request)
     if any(step_id in st["links"].values() for st in db.list_steps(conn, code)):
-        raise HTTPException(400, "A later step takes a value from this step. Remove that step first.")
+        raise HTTPException(400, _("A later step takes a value from this step. Remove that step first."))
     db.delete_step(conn, step_id)
     return RedirectResponse(f"/c/{code}", status_code=303)
 
@@ -563,7 +583,7 @@ def submission_delete(request: Request, code: str, sid: int):
     conn = conn_of(request)
     sub = db.get_submission(conn, sid)
     if sub is None or not sub["step_id"]:
-        raise HTTPException(404, "This submission does not exist in a course.")
+        raise HTTPException(404, _("This submission does not exist in a course."))
     sc = course_scope(request, code, sub["step_id"], need="teacher")
     if not isinstance(sc, Scope):
         return sc

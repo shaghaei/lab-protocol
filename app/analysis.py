@@ -11,6 +11,7 @@ from statistics import median
 from .calc import GroupResult, run_result
 from .experiments import Experiment
 from .formula import FormulaError
+from .i18n import _, g, in_sentence, num
 
 Z_LIMIT = 3.0           # robust z-score above which a group counts as an outlier
 MIN_CLASS_SIZE = 5      # below this, no class comparison is made
@@ -41,14 +42,13 @@ class Finding:
 
 
 def lc(label: str) -> str:
-    """Lower-case the first letter for use inside a sentence, but keep acronyms like KHP."""
-    return label[:1].lower() + label[1:] if len(label) > 1 and label[1].islower() else label
+    """The translated label, ready to use inside a sentence (keeps acronyms like KHP)."""
+    return in_sentence(_(label))
 
 
 def fmt(exp: Experiment, value: float, signed: bool = False) -> str:
-    sign = "+" if signed else ""
     unit = f" {exp.result_unit}" if exp.result_unit else ""
-    return f"{value:{sign}.{exp.result_decimals}f}{unit}"
+    return f"{num(value, exp.result_decimals, signed)}{unit}"
 
 
 def class_stats(means: list, exp: Experiment) -> ClassStats | None:
@@ -120,14 +120,15 @@ def find_digit_swap(group: GroupResult, exp: Experiment) -> Finding | None:
                     continue
                 if abs(new_result - ref) / abs(ref) < tolerance:
                     unit = f" {q.unit}" if q.unit else ""
-                    old_text = f"{original:.{q.decimals}f}"
                     return Finding(
                         "digit_swap",
-                        f"Run {r.index}: {lc(q.label)} {old_text}{unit} may be a typo for "
-                        f"{new_text}{unit}. With {new_text}{unit} this run gives "
-                        f"{exp.result_symbol} = {fmt(exp, new_result)}, in line with the other runs.",
-                        f"Swapping two digits of one value makes this run agree with the others "
-                        f"within {tolerance * 100:.1f} %.",
+                        _("Run {i}: {label} {old}{unit} may be a typo for {new}{unit}. With "
+                          "{new}{unit} this run gives {symbol} = {result}, in line with the other "
+                          "runs.", i=r.index, label=lc(q.label),
+                          old=num(original, q.decimals), new=num(new_value, q.decimals), unit=unit,
+                          symbol=exp.result_symbol, result=fmt(exp, new_result)),
+                        _("Swapping two digits of one value makes this run agree with the others "
+                          "within {tol} %.", tol=num(tolerance * 100, 1)),
                     )
     return None
 
@@ -143,9 +144,10 @@ def assess_group(group: GroupResult, station: int, stats: ClassStats | None,
     if group.rsd_percent is not None and group.rsd_percent > exp.max_rsd_percent:
         findings.append(Finding(
             "spread",
-            f"The runs disagree: relative standard deviation {group.rsd_percent:.2f} %.",
-            f"RSD above {exp.max_rsd_percent:g} % between the runs of one group.",
-            [] if swap else CAUSES_SPREAD,
+            _("The runs disagree: relative standard deviation {rsd} %.",
+              rsd=num(group.rsd_percent, 2)),
+            _("RSD above {limit} % between the runs of one group.", limit=g(exp.max_rsd_percent)),
+            [] if swap else [_(c) for c in CAUSES_SPREAD],
         ))
 
     if stats is not None:
@@ -154,35 +156,41 @@ def assess_group(group: GroupResult, station: int, stats: ClassStats | None,
         if st and st[2] and abs(z) <= Z_LIMIT:
             findings.append(Finding(
                 "station",
-                f"Station {station} stands out: the median of its groups is "
-                f"{fmt(exp, st[1], signed=True)} against the class. Your result may be affected "
-                "by the equipment.",
-                "Station median beyond three standard errors of the class median.",
-                ["Check the balance, burette or glassware at this station with the assistant."],
+                _("Station {station} stands out: the median of its groups is {dev} against the "
+                  "class. Your result may be affected by the equipment.",
+                  station=station, dev=fmt(exp, st[1], signed=True)),
+                _("Station median beyond three standard errors of the class median."),
+                [_("Check the balance, burette or glassware at this station with the assistant.")],
             ))
         if abs(z) > Z_LIMIT:
             high = z > 0
-            causes = list(exp.causes_high if high else exp.causes_low)
+            causes = [_(c) for c in (exp.causes_high if high else exp.causes_low)]
             if st and st[2] and (st[1] > 0) == high:
-                causes.insert(0, f"Equipment at station {station}: the median of all groups at "
-                                 f"this station is also {'high' if high else 'low'} "
-                                 f"({fmt(exp, st[1], signed=True)} against the class).")
+                causes.insert(0, _("Equipment at station {station}: the median of all groups at "
+                                   "this station is also high ({dev} against the class)." if high
+                                   else "Equipment at station {station}: the median of all groups "
+                                   "at this station is also low ({dev} against the class).",
+                                   station=station, dev=fmt(exp, st[1], signed=True)))
             if swap:
-                causes = ["See the possible typo above first."]
+                causes = [_("See the possible typo above first.")]
             findings.append(Finding(
                 "outlier_high" if high else "outlier_low",
-                f"{exp.result_symbol} = {fmt(exp, group.mean)} is {'higher' if high else 'lower'} "
-                f"than the class (median {fmt(exp, stats.median)}, robust z = {z:+.1f}).",
-                f"Robust z-score beyond ±{Z_LIMIT:g} against {stats.n} groups.",
+                _("{symbol} = {value} is higher than the class (median {median}, robust z = {z})."
+                  if high else
+                  "{symbol} = {value} is lower than the class (median {median}, robust z = {z}).",
+                  symbol=exp.result_symbol, value=fmt(exp, group.mean),
+                  median=fmt(exp, stats.median), z=num(z, 1, signed=True)),
+                _("Robust z-score beyond ±{limit} against {n} groups.", limit=g(Z_LIMIT), n=stats.n),
                 causes,
             ))
 
     if not exp.expected_min <= group.mean <= exp.expected_max:
         findings.append(Finding(
             "outside_expected",
-            f"{exp.result_symbol} = {fmt(exp, group.mean)} is outside the usual range "
-            f"{fmt(exp, exp.expected_min)} to {fmt(exp, exp.expected_max)}.",
-            f"Result more than {exp.tolerance_percent:g} % away from the expected "
-            f"{exp.expected:g}.",
+            _("{symbol} = {value} is outside the usual range {lo} to {hi}.",
+              symbol=exp.result_symbol, value=fmt(exp, group.mean), lo=fmt(exp, exp.expected_min),
+              hi=fmt(exp, exp.expected_max)),
+            _("Result more than {tol} % away from the expected {expected}.",
+              tol=g(exp.tolerance_percent), expected=g(exp.expected)),
         ))
     return findings

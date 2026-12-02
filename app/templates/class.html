@@ -1,23 +1,23 @@
 {% extends "base.html" %}
-{% block title %}Class: {{ exp.title }}{% endblock %}
+{% block title %}{{ _("Class") }}: {{ _(exp.title) }}{% endblock %}
 {% block content %}
 {% include "_exp_header.html" %}
-<p class="lead">For assistants: every group's result, groups with findings first. Look here before signing the Testat.{% if scope and scope.teacher %} As teacher you can delete a wrong entry so the group can enter it again.{% endif %}</p>
+<p class="lead">{{ _("For assistants: every group's result, groups with findings first. Look here before signing the Testat.") }}{% if scope and scope.teacher %} {{ _("As teacher you can delete a wrong entry so the group can enter it again.") }}{% endif %}</p>
 {% set base = scope.base if scope else '/e/' ~ exp.id %}
-<div class="actions"><a class="button quiet" href="{{ base }}/export.csv">Download CSV</a></div>
+<div class="actions"><a class="button quiet" href="{{ base }}/export.csv">{{ _("Download CSV") }}</a></div>
 
 {% if chart %}
 <figure>{{ chart|safe }}
-  <figcaption>Each dot is one group. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.</figcaption>
+  <figcaption>{{ _("Each dot is one group. Red dots have at least one finding. Shaded zone: class median ±3 robust standard deviations.") }}</figcaption>
 </figure>
 {% elif not subs %}
-<p class="notice">No results yet. <a href="{{ base }}/new">Enter the first values</a>.</p>
+<p class="notice">{{ _("No results yet.") }} <a href="{{ base }}/new">{{ _("Enter the first values") }}</a>.</p>
 {% endif %}
 
 {% if subs %}
 <div class="table-wrap">
 <table class="data">
-  <thead><tr><th>Group</th><th class="n">Station</th><th class="n">{{ exp.result_symbol }}{% if exp.result_unit %} [{{ exp.result_unit }}]{% endif %}</th><th class="n">RSD [%]</th><th class="n">Robust z</th><th>Findings</th>{% if scope and scope.teacher %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>{{ _("Group") }}</th><th class="n">{{ _("Station") }}</th><th class="n">{{ exp.result_symbol }}{% if exp.result_unit %} [{{ exp.result_unit }}]{% endif %}</th><th class="n">RSD [%]</th><th class="n">{{ _("Robust z") }}</th><th>{{ _("Findings") }}</th>{% if scope and scope.teacher %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for s in subs %}
   <tr>
@@ -25,9 +25,9 @@
     <td class="n">{{ s.station }}</td>
     <td class="n">{{ s.result.mean|fmt(exp.result_decimals) }}</td>
     <td class="n">{% if s.result.rsd_percent is not none %}{{ s.result.rsd_percent|fmt(2) }}{% endif %}</td>
-    <td class="n">{% if s.z is not none %}{{ '%+.1f'|format(s.z) }}{% endif %}</td>
-    <td>{% for f in s.findings %}{% set lab = KIND_LABELS[f.kind] %}<span class="badge {{ lab[1] }}">{{ lab[0] }}</span> {% endfor %}</td>
-    {% if scope and scope.teacher %}<td><form method="post" action="/c/{{ scope.course.code }}/submissions/{{ s.id }}/delete" onsubmit="return confirm('Delete the entry of group {{ s.group_code }}? The group can then enter its values again.')"><button class="linkbtn" type="submit">Delete entry</button></form></td>{% endif %}
+    <td class="n">{% if s.z is not none %}{{ s.z|fmt(1, True) }}{% endif %}</td>
+    <td>{% for f in s.findings %}{% set lab = KIND_LABELS[f.kind] %}<span class="badge {{ lab[1] }}">{{ _(lab[0]) }}</span> {% endfor %}</td>
+    {% if scope and scope.teacher %}<td><form method="post" action="/c/{{ scope.course.code }}/submissions/{{ s.id }}/delete" onsubmit="return confirm('{{ _("Delete the entry of group {code}? The group can then enter its values again.", code=s.group_code) }}')"><button class="linkbtn" type="submit">{{ _("Delete entry") }}</button></form></td>{% endif %}
   </tr>
   {% endfor %}
   </tbody>

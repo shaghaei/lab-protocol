@@ -66,6 +66,18 @@ small { display: block; font-size: 13px; margin-top: 4px; }
 .top nav a { color: var(--graphite); text-decoration: none; font-weight: 500; }
 .top nav a[aria-current="page"], .top nav a:hover { color: var(--ink); }
 .top nav a.create { color: var(--pink); }
+.top nav { margin-left: auto; }
+.lang-switch { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden;
+  font-family: var(--cond); font-weight: 700; font-size: 14px; letter-spacing: .02em; }
+.lang-switch a { padding: 4px 10px; color: var(--graphite); text-decoration: none; }
+.lang-switch a + a { border-left: 1px solid var(--rule); }
+.lang-switch a[aria-current="true"] { background: var(--pink-soft); color: var(--pink); }
+.lang-switch a:hover { color: var(--ink); }
+.lang-switch a:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+@media (max-width: 760px) {
+  .top nav { order: 3; width: 100%; margin-left: 0; gap: 18px; }
+  .lang-switch { margin-left: auto; }
+}
 
 main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 16px; }
 .narrow { max-width: 860px; }

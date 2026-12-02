@@ -2,6 +2,8 @@
 from html import escape
 from math import floor, log10
 
+from .i18n import _, num
+
 WIDTH = 720
 LEFT = 116
 RIGHT = 34
@@ -49,13 +51,13 @@ def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: 
         if t >= lo:
             out.append(f'<line class="grid" x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{TOP}" y2="{bottom}"/>')
             out.append(f'<text class="tick" x="{x(t):.1f}" y="{bottom + 18}" text-anchor="middle">'
-                       f'{t:.{tick_dec}f}</text>')
+                       f'{num(t, tick_dec)}</text>')
         t += step
     out.append(f'<line class="median" x1="{x(median):.1f}" x2="{x(median):.1f}" y1="{TOP - 8}" y2="{bottom}"/>')
     anchor = "end" if x(median) > LEFT + plot_w * 0.7 else "start"
     dx = -6 if anchor == "end" else 6
     out.append(f'<text class="note" x="{x(median) + dx:.1f}" y="{TOP - 12}" text-anchor="{anchor}">'
-               f'class median {median:.{decimals}f}</text>')
+               f'{escape(_("class median {value}", value=num(median, decimals)))}</text>')
 
     for r, (row_label, points, row_flagged) in enumerate(rows):
         cy = TOP + ROW_H * r + ROW_H / 2
@@ -68,13 +70,13 @@ def strip_chart(rows: list, median: float, band: tuple, spread: float, caption: 
         for i, (label, value, highlight, flagged) in enumerate(points):
             y = cy + ((i * 7) % 5 - 2) * 6
             kind = "me" if highlight else "out" if flagged else "dot"
-            tip = f"<title>{escape(label)}: {value:.{decimals}f}</title>"
+            tip = f"<title>{escape(label)}: {num(value, decimals)}</title>"
             if value > hi or value < lo:
                 edge, d = (x(hi), 1) if value > hi else (x(lo), -1)
                 out.append(f'<path class="{kind}" d="M{edge + 8 * d:.1f} {y:.1f}l{-10 * d} -6v12z">{tip}</path>')
                 out.append(f'<text class="offscale" x="{edge + 10 * d:.1f}" y="{y + 22:.1f}" '
                            f'text-anchor="{"end" if d > 0 else "start"}">{escape(label)} '
-                           f'{value:.{decimals}f}</text>')
+                           f'{num(value, decimals)}</text>')
                 continue
             radius = 7.5 if highlight else 5
             out.append(f'<circle class="{kind}" cx="{x(value):.1f}" cy="{y:.1f}" r="{radius}">{tip}</circle>')

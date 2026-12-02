@@ -10,6 +10,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from .formula import FormulaError, parse
+from .i18n import _
 
 SYMBOL = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,19}$")
 CATEGORIES = ("Titration", "Gravimetry", "Calibration", "Gas laws", "Other")
@@ -100,53 +101,56 @@ def check_definition(exp: Experiment) -> list:
     """Return a list of problems that stop an experiment from being saved."""
     problems = []
     if not exp.title.strip():
-        problems.append("Give the experiment a name.")
+        problems.append(_("Give the experiment a name."))
     if exp.category not in CATEGORIES:
-        problems.append("Choose a category.")
+        problems.append(_("Choose a category."))
     if not 1 <= exp.runs <= 6:
-        problems.append("Runs per group must be between 1 and 6.")
+        problems.append(_("Runs per group must be between 1 and 6."))
     if not 1 <= exp.stations <= 20:
-        problems.append("Number of lab stations must be between 1 and 20.")
+        problems.append(_("Number of lab stations must be between 1 and 20."))
     if not exp.quantities:
-        problems.append("Add at least one measured quantity.")
+        problems.append(_("Add at least one measured quantity."))
     seen = set()
     for q in exp.quantities:
         if not SYMBOL.match(q.key):
-            problems.append(f"Symbol '{q.key}': start with a letter, then letters, digits or _ "
-                            "(max. 20 characters).")
+            problems.append(_("Symbol '{key}': start with a letter, then letters, digits or _ "
+                              "(max. 20 characters).", key=q.key))
         if q.key in seen:
-            problems.append(f"Symbol '{q.key}' is used twice.")
+            problems.append(_("Symbol '{key}' is used twice.", key=q.key))
         seen.add(q.key)
         if not q.label.strip():
-            problems.append(f"Quantity '{q.key}' needs a name.")
+            problems.append(_("Quantity '{key}' needs a name.", key=q.key))
         if q.min_value >= q.max_value:
-            problems.append(f"Quantity '{q.key}': the minimum must be smaller than the maximum.")
+            problems.append(_("Quantity '{key}': the minimum must be smaller than the maximum.",
+                              key=q.key))
         if not 0 <= q.decimals <= 6:
-            problems.append(f"Quantity '{q.key}': decimals must be between 0 and 6.")
+            problems.append(_("Quantity '{key}': decimals must be between 0 and 6.", key=q.key))
         if not q.min_value <= q.example <= q.max_value:
-            problems.append(f"Quantity '{q.key}': the example value must lie within min and max.")
+            problems.append(_("Quantity '{key}': the example value must lie within min and max.",
+                              key=q.key))
     for c in exp.constants:
         if not SYMBOL.match(c.key):
-            problems.append(f"Constant symbol '{c.key}' is not valid.")
+            problems.append(_("Constant symbol '{key}' is not valid.", key=c.key))
         if c.key in seen:
-            problems.append(f"Symbol '{c.key}' is used twice.")
+            problems.append(_("Symbol '{key}' is used twice.", key=c.key))
         seen.add(c.key)
     for pair in exp.constraints:
         for key in pair:
             if key not in {q.key for q in exp.quantities}:
-                problems.append(f"Rule '{pair[0]} > {pair[1]}': '{key}' is not a measured quantity.")
+                problems.append(_("Rule '{a} > {b}': '{key}' is not a measured quantity.",
+                                  a=pair[0], b=pair[1], key=key))
     if exp.expected == 0:
-        problems.append("The expected result must not be zero.")
+        problems.append(_("The expected result must not be zero."))
     if not 0 < exp.tolerance_percent <= 100:
-        problems.append("The usual range must be between 0 and 100 %.")
+        problems.append(_("The usual range must be between 0 and 100 %."))
     if exp.min_spread <= 0:
-        problems.append("The smallest spread must be larger than zero.")
+        problems.append(_("The smallest spread must be larger than zero."))
     if exp.max_rsd_percent <= 0:
-        problems.append("The allowed spread between runs must be larger than zero.")
+        problems.append(_("The allowed spread between runs must be larger than zero."))
     try:
         exp.compiled_formula()
     except FormulaError as e:
-        problems.append(f"Formula: {e}")
+        problems.append(_("Formula: {error}", error=e))
     return problems
 
 
