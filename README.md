@@ -9,7 +9,11 @@ group leaves the lab. In German or English.
 
 > Portfolio project · digital transformation and documentation · German and English · synthetic demo data only
 
-https://github.com/user-attachments/assets/25a562ac-522f-40e9-90e7-fbf8cd8d7ce0
+
+
+https://github.com/user-attachments/assets/375b1912-5ac9-4fd9-a4de-1e4e0654ef34
+
+
 
 ## The problem
 
